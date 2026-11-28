@@ -78,6 +78,7 @@ const { contents, "data-slot": dataSlot } = Astro.props;
 				font-size: var(--t-font-size-2xsmall);
 				color: color-mix(in srgb, currentcolor, transparent 40%);
 			}
+
 			[data-part="list"] {
 				display: flex;
 				flex-direction: column;
@@ -87,9 +88,10 @@ const { contents, "data-slot": dataSlot } = Astro.props;
 				margin: 0;
 				line-height: var(--t-font-line-height-tight);
 			}
+
 			[data-part="link"] {
 				--s-padding-inline-start: 0;
-				--s-color: color-mix(in srgb, currentcolor, transparent 20%);
+				--s-color: color-mix(in srgb, currentcolor, transparent 35%);
 
 				font-size: var(--t-font-size-xsmall);
 				text-decoration: none;
@@ -97,8 +99,23 @@ const { contents, "data-slot": dataSlot } = Astro.props;
 				transition: var(--t-transition-default);
 				transition-property: color;
 				display: flex;
+				align-items: center;
+				gap: var(--t-space-1-5);
 				padding-inline-end: var(--t-space-6);
 				padding-inline-start: var(--s-padding-inline-start);
+
+				&::before {
+					--s-background-color: transparent;
+					--s-display: block;
+
+					display: var(--s-display);
+					aspect-ratio: 1 / 1;
+					block-size: var(--t-space-1-5);
+					border-radius: var(--t-radius-full);
+					background-color: var(--s-background-color);
+					transition: var(--t-transition-default);
+					transition-property: background-color;
+				}
 
 				[data-depth="3"] & {
 					--s-padding-inline-start: var(--t-space-4);
@@ -106,6 +123,14 @@ const { contents, "data-slot": dataSlot } = Astro.props;
 
 				&:hover {
 					--s-color: currentcolor;
+				}
+
+				&[aria-current] {
+					--s-color: currentcolor;
+
+					&::before {
+						--s-background-color: currentcolor;
+					}
 				}
 			}
 		}

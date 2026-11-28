@@ -23,7 +23,8 @@ function readingLine(): number | undefined {
 
 function currentId(ids: string[]): string | undefined {
 	const line = readingLine();
-	if (line === undefined) return undefined;
+	// A page that doesn't scroll: only a lone title can be current.
+	if (line === undefined) return ids.length === 1 ? ids[0] : undefined;
 	let current: string | undefined;
 	for (const id of ids) {
 		const heading = document.getElementById(id);

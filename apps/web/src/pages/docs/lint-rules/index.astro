@@ -26,7 +26,7 @@ const pageNavigation = getPageNavigation(sidebar);
 	image={getOgImagePath(path, { index: true })}
 	schema={[getCollectionPageSchema(path, title, summary)]}
 >
-	<Article data-slot="article" labelledby="article-title">
+	<Article data-slot="article" labelledby="article-title" title={title}>
 		<ArticleHeader slot="header" data-slot="header" title={title} summary={summary} />
 		{(pageNavigation.previous || pageNavigation.next) && (
 			<PageNavigation

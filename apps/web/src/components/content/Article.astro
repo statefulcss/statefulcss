@@ -7,10 +7,15 @@ interface Props {
 	"data-slot"?: string;
 	headings?: MarkdownHeading[];
 	labelledby?: string;
+	title?: string;
 }
 
-const { "data-slot": dataSlot, headings = [], labelledby } = Astro.props;
-const contents = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
+const { "data-slot": dataSlot, headings = [], labelledby, title } = Astro.props;
+const sections = headings.filter((heading) => heading.depth === 2 || heading.depth === 3);
+const contents =
+	sections.length > 0 && title && labelledby
+		? [{ depth: 1, slug: labelledby, text: title }, ...sections]
+		: sections;
 ---
 
 <article data-component="article" data-slot={dataSlot} aria-labelledby={labelledby}>

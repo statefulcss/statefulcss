@@ -39,7 +39,7 @@ const toLink = (entry?: CollectionEntry<"lintRules">) =>
 	image={getOgImagePath(path)}
 	schema={getLintRuleSchema(rule)}
 >
-	<Article data-slot="article" headings={headings} labelledby="article-title">
+	<Article data-slot="article" headings={headings} labelledby="article-title" title={rule.data.title}>
 		<ArticleHeader slot="header" data-slot="header" title={rule.data.title} summary={rule.data.summary}>
 			<dl slot="details" data-part="details">
 				<dt>Severity</dt>

@@ -18,7 +18,7 @@ const { frontmatter, headings } = Astro.props;
 
 <Layout title={frontmatter.title} description={frontmatter.description}>
 	<PageColumns>
-		<Article data-slot="article" headings={headings} labelledby="article-title">
+		<Article data-slot="article" headings={headings} labelledby="article-title" title={frontmatter.title}>
 			<ArticleHeader slot="header" data-slot="header" title={frontmatter.title} />
 			<slot />
 		</Article>

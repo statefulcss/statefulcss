@@ -12,14 +12,15 @@ const { contents, "data-slot": dataSlot } = Astro.props;
 ---
 
 <script>
-	import { revealInFade } from "../../scripts/reveal-in-fade";
+	import { trackOutline } from "../../scripts/track-outline";
 
-	// One listener on the document keeps working after <ClientRouter /> swaps in a new outline.
-	document.addEventListener("click", (event) => {
-		if (!(event.target instanceof Element)) return;
-		const link = event.target.closest('[data-component="outline"] a');
-		const outline = link?.closest('[data-component="outline"]');
-		if (link && outline) revealInFade(outline, link);
+	let stop: (() => void) | undefined;
+
+	// Runs on every page load, since <ClientRouter /> swaps in a new outline with the main content.
+	document.addEventListener("astro:page-load", () => {
+		stop?.();
+		const outline = document.querySelector('[data-component="outline"]');
+		stop = outline ? trackOutline(outline) : undefined;
 	});
 </script>
 

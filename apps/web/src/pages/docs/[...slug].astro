@@ -55,7 +55,7 @@ const pageNavigation = getPageNavigation(sidebar);
 	image={getOgImagePath(path, { index: path === "/docs/" })}
 	schema={entry ? getDocsEntrySchema(entry) : [getCollectionPageSchema(path, title, summary)]}
 >
-	<Article data-slot="article" headings={headings} labelledby="article-title">
+	<Article data-slot="article" headings={headings} labelledby="article-title" title={title}>
 		<ArticleHeader
 			slot="header"
 			data-slot="header"

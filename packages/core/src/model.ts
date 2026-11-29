@@ -77,6 +77,11 @@ export interface Component {
 	readonly root: Id;
 	/** False when the file only styles the parts of a component whose root block is in another file. */
 	readonly hasRootBlock: boolean;
+	/**
+	 * Every place a selector outside the component's scope names its root, as written: `.card` in `.card:hover`. Each
+	 * keeps its own form, so a class root and an attribute rule joined to it are told apart.
+	 */
+	readonly rootBlocks: readonly Identity[];
 	readonly scopes: readonly Id[];
 	/** The root first, then its parts, slots, pseudo-elements and content. */
 	readonly elements: readonly Id[];

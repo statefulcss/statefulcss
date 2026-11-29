@@ -4,7 +4,7 @@
  * Link
  * @component link
  */
-.link {
+[data-component="link"] {
 	--s-color: var(--t-color-link);
 	color: var(--s-color);
 

@@ -6,7 +6,8 @@ Severity: error. Fixable: no.
 
 ## Checks
 
-- A `[data-part]` selector appears only inside its component's scope. `root` is the component's class or `[data-component="name"]`.
+- A `[data-part]` selector appears only inside its component's scope.
+- The root block and the scope name the component in the form the `componentRoot` setting chooses: `[data-component="name"]` by default, or a class (`.name`) where the project chooses `"class"`, as CSS Modules needs. A root written in the other form is reported once for each place it's written, with the other form suggested from the component's name: the `@component` tag, else the attribute's value, else the class in kebab-case. A class written beside the attribute (`[data-component="tabs"].tabs`) is reported as the class to remove. The root carries `data-component` in the markup either way, because the scope's limit stops at it.
 - A part selected with no component is reported too, on its own (`[data-part="title"]`) or from a global element (`main [data-part="title"]`, `@scope (main) { [data-part="title"] { … } }`): it reaches into every component that has a part of that name.
 - A scope with no component (`main { @scope (section) { … } }`) is outside the rule, and so are a utility, `:deep()` and `:global()`.
 - The selector is checked, not the body: a rule that holds only an `@include`, or nothing, is checked like any other.
@@ -23,10 +24,10 @@ Severity: error. Fixable: no.
   - `:scope +` and `& ~` select a sibling of the root, which is outside the scope. The message says so;
   - `:scope` with a condition (`:scope:hover`, `:scope[data-size="small"] [data-part="icon"]`, `&:not(.quiet) >`) is a variant or a state of the root, even when it can't be told which. It belongs in the root block. The message quotes the whole condition as written, with every bracket it opens closed (`:hover:where(:not(:disabled))`);
   - `:scope` on its own (`:scope { … }`), and declarations written directly in the scope, style the root. They belong in the root block. A pseudo-element of the root (`:scope::after`) moves into the root block as a whole rule, `&::after`.
-- There's no `--fix`. Removing `:scope ` lowers a rule's specificity, and turning `& >` into `:scope >` raises it, so either can change which rule wins against another in the scope. The author makes the change and checks it.
-- The same holds for the scope's own root: a condition there (`@scope (.button:hover) to ([data-component])`) is a variant or state selecting the parts. It belongs in the root block, setting part variables that the parts read.
-- A `[data-part]` attribute on a component root's own compound (`.tab[data-part="tab"]`) is reported: an element is a component or a part, never both.
-- One finding for each written thing: a selector list under two components (`.card, .button { & [data-part="icon"] { … } }`) gets one finding that names both scopes.
+- There's no `--fix`. Changing a root's form without the markup drops the component's styles. Removing `:scope ` lowers a rule's specificity, and turning `& >` into `:scope >` raises it, so either can change which rule wins against another in the scope. The author makes the change and checks it.
+- The same holds for the scope's own root: a condition there (`@scope ([data-component="button"]:hover) to ([data-component])`) is a variant or state selecting the parts. It belongs in the root block, setting part variables that the parts read.
+- A `[data-part]` attribute on a component root's own compound (`[data-component="tab"][data-part="tab"]`) is reported: an element is a component or a part, never both.
+- One finding for each written thing: a selector list under two components (`[data-component="card"], [data-component="button"] { & [data-part="icon"] { … } }`) gets one finding that names both scopes.
 
 ## Why
 
@@ -41,7 +42,7 @@ A scope nested in the root block changes its specificity when a build lowers nes
 Reported:
 
 ```css
-.button [data-part="icon"] {
+[data-component="button"] [data-part="icon"] {
 	inline-size: 1em;
 }
 ```
@@ -49,12 +50,46 @@ Reported:
 Fixed:
 
 ```css
-@scope (.button) to ([data-component]) {
+@scope ([data-component="button"]) to ([data-component]) {
 	[data-part="icon"] {
 		inline-size: 1em;
 	}
 }
 ```
+
+### A root in the form the setting doesn't allow
+
+Reported, with the default `"componentRoot": "attribute"`:
+
+```css
+.pager {
+	display: flex;
+}
+
+@scope (.pager) to ([data-component]) {
+	[data-part="link"] {
+		padding: var(--t-space-2);
+	}
+}
+```
+
+Fixed, by hand, with `data-component="pager"` on the root's markup:
+
+```css
+[data-component="pager"] {
+	display: flex;
+}
+
+@scope ([data-component="pager"]) to ([data-component]) {
+	[data-part="link"] {
+		padding: var(--t-space-2);
+	}
+}
+```
+
+With `"componentRoot": "class"`, it's the other way round: the attribute root is reported, and `.pager` is suggested. A class root can't show a missing `data-component`, so the markup still needs it for the scope's limit to work.
+
+A class root is reported only when the file shows it's a component: it has a scope, an `@component` tag, a part, a slot, a state, part or private variable on its root, or `data-component` beside the class. A lone class with plain declarations (`.visually-hidden { … }`) isn't reported: it may be a utility that `@import url("utilities.css") layer(utilities)` puts in its layer, which its own file can't show. A class written directly in `@layer utilities` is never a component.
 
 ### A limit that stops at any class
 
@@ -63,7 +98,7 @@ A part inside a utility-classed wrapper is missed.
 Reported:
 
 ```css
-@scope (.card) to ([class]) {
+@scope ([data-component="card"]) to ([class]) {
 	[data-part="title"] {
 		font-weight: 600;
 	}
@@ -73,7 +108,7 @@ Reported:
 Fixed:
 
 ```css
-@scope (.card) to ([data-component]) {
+@scope ([data-component="card"]) to ([data-component]) {
 	[data-part="title"] {
 		font-weight: 600;
 	}
@@ -85,7 +120,7 @@ Fixed:
 Reported:
 
 ```css
-.button {
+[data-component="button"] {
 	@scope (&) to ([data-component]) {
 		[data-part="icon"] {
 			inline-size: 1em;
@@ -97,10 +132,10 @@ Reported:
 Fixed:
 
 ```css
-.button {
+[data-component="button"] {
 }
 
-@scope (.button) to ([data-component]) {
+@scope ([data-component="button"]) to ([data-component]) {
 	[data-part="icon"] {
 		inline-size: 1em;
 	}
@@ -114,7 +149,7 @@ It beats the root block's blocking states.
 Reported:
 
 ```css
-.button {
+[data-component="button"] {
 	--s-opacity: 1;
 	opacity: var(--s-opacity);
 
@@ -123,7 +158,7 @@ Reported:
 	}
 }
 
-@scope (.button) to ([data-component]) {
+@scope ([data-component="button"]) to ([data-component]) {
 	:scope:hover {
 		--s-opacity: 0.9;
 	}
@@ -133,7 +168,7 @@ Reported:
 Fixed:
 
 ```css
-.button {
+[data-component="button"] {
 	--s-opacity: 1;
 	opacity: var(--s-opacity);
 
@@ -156,7 +191,7 @@ It selects every part inside the scope.
 Reported:
 
 ```css
-@scope (.button:hover) to ([data-component]) {
+@scope ([data-component="button"]:hover) to ([data-component]) {
 	[data-part="icon"] {
 		opacity: 0.9;
 	}
@@ -166,7 +201,7 @@ Reported:
 Fixed:
 
 ```css
-.button {
+[data-component="button"] {
 	--p-icon-opacity: 1;
 
 	&:hover {
@@ -174,7 +209,7 @@ Fixed:
 	}
 }
 
-@scope (.button) to ([data-component]) {
+@scope ([data-component="button"]) to ([data-component]) {
 	[data-part="icon"] {
 		opacity: var(--p-icon-opacity);
 	}
@@ -186,7 +221,7 @@ Fixed:
 Reported:
 
 ```css
-@scope (.button) to ([data-component]) {
+@scope ([data-component="button"]) to ([data-component]) {
 	& > [data-part="icon"] {
 		inline-size: 1em;
 	}
@@ -200,7 +235,7 @@ Reported:
 Fixed, by hand:
 
 ```css
-@scope (.button) to ([data-component]) {
+@scope ([data-component="button"]) to ([data-component]) {
 	:scope > [data-part="icon"] {
 		inline-size: 1em;
 	}
@@ -216,7 +251,7 @@ Fixed, by hand:
 ```astro
 <!-- Reported: Astro ships the limit as `[data-component]` with the file's scope added, so it stops only at components written in this file -->
 <style>
-	@scope (.card) to ([data-component]) {
+	@scope ([data-component="card"]) to ([data-component]) {
 		[data-part="title"] {
 			font-weight: 600;
 		}
@@ -225,7 +260,7 @@ Fixed, by hand:
 
 <!-- Fixed -->
 <style>
-	@scope (.card) to (:global([data-component])) {
+	@scope ([data-component="card"]) to (:global([data-component])) {
 		[data-part="title"] {
 			font-weight: 600;
 		}
@@ -237,13 +272,15 @@ In a scoped `<style>`, what comes from another file is selected through the fram
 
 ### Not reported
 
-- Placement from the root block through parts into a slot: `.card { & > [data-part="footer"] > [data-slot="action"] { justify-self: end; } }`.
-- A state on a part reached from the root block: `.field { &:has(:where([data-part="input"]):disabled) { --s-opacity: 0.6; } }`, with `>` too, and the same state inside the guard's `:not()`.
+- Placement from the root block through parts into a slot: `[data-component="card"] { & > [data-part="footer"] > [data-slot="action"] { justify-self: end; } }`.
+- A state on a part reached from the root block: `[data-component="field"] { &:has(:where([data-part="input"]):disabled) { --s-opacity: 0.6; } }`, with `>` too, and the same state inside the guard's `:not()`.
 - A scope with no component, whatever its body holds: `main { @scope (section) { p { … } } }`.
 - A utility selecting a part: `@layer utilities { .stack [data-part="icon"] { @include paint; } }`.
 - A file that styles another file's component's parts: `@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { … } }`.
+- A lone class with plain declarations, under the default setting: `.visually-hidden { position: absolute; }`, `.link:hover { text-decoration: underline; }`.
+- A class on the document element: `:root.dark`, `html.dark`. It's a condition of the page, not a component.
 - Bare elements and other classes inside a scope (`[data-part="body"] p`, `.hljs-keyword`): the scope stops at components, so they're the author's call.
 
 ## Options
 
-None of its own. It reads three `statefulcss.config` settings: `componentAttribute`, `partAttribute` and `slotAttribute` (`data-component`, `data-part` and `data-slot` by default).
+None of its own. It reads four `statefulcss.config` settings: `componentRoot` (`attribute` by default, or `class`), and `componentAttribute`, `partAttribute` and `slotAttribute` (`data-component`, `data-part` and `data-slot` by default).

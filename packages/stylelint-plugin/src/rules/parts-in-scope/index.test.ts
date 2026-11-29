@@ -3,7 +3,9 @@ import partsInScope from "./index.js";
 
 const scope = (root: string): string => `@scope (${root}) to ([data-component])`;
 
+// Most cases write class roots, so the project chooses them; the root forms are tested at the end.
 testRule(partsInScope, {
+	settings: { componentRoot: "class" },
 	accept: [
 		// The README's Fixed cases.
 		{
@@ -58,10 +60,6 @@ testRule(partsInScope, {
 					}
 				}
 			`,
-		},
-		{
-			description: "a file that styles another file's component's parts",
-			code: `@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }`,
 		},
 		{
 			description: "bare elements and other classes inside a scope",
@@ -659,19 +657,6 @@ testRule(partsInScope, {
 			],
 		},
 		{
-			description: "a part selected outside the scope of a component named by its attribute",
-			code: `[data-component="tabs"] > [data-part="list"] { display: flex; }`,
-			warnings: [
-				{
-					message: `Unexpected part "list" outside its component's scope. Move it into "${scope('[data-component="tabs"]')}".`,
-					line: 1,
-					column: 27,
-					endLine: 1,
-					endColumn: 45,
-				},
-			],
-		},
-		{
 			description: "a part selected with no component: on its own, from a global element, in a global scope",
 			code: `
 				[data-part="title"] { }
@@ -1107,11 +1092,11 @@ testRule(partsInScope, {
 });
 
 testRule(partsInScope, {
-	settings: { componentAttribute: "data-ui", partAttribute: "data-piece" },
+	settings: { componentAttribute: "data-ui", partAttribute: "data-piece", componentRoot: "class" },
 	accept: [
 		{
 			description: "the project's own attribute names",
-			code: `@scope ([data-ui="tabs"]) to ([data-ui]) { [data-piece="list"] { display: flex; } }`,
+			code: `@scope (.tabs) to ([data-ui]) { [data-piece="list"] { display: flex; } }`,
 		},
 	],
 	reject: [
@@ -1136,6 +1121,193 @@ testRule(partsInScope, {
 					column: 16,
 					endLine: 3,
 					endColumn: 37,
+				},
+			],
+		},
+	],
+});
+
+// The root's form follows the componentRoot setting: the component attribute by default.
+testRule(partsInScope, {
+	accept: [
+		{
+			description: "a root block and scope written from the attribute",
+			code: `
+				[data-component="pager"] { display: flex; }
+				@scope ([data-component="pager"]) to ([data-component]) { [data-part="link"] { padding: 0; } }
+			`,
+		},
+		{
+			description: "a file that styles a component's parts with no root block",
+			code: `@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }`,
+		},
+		{
+			description: "a utility class, and a class inside the scope",
+			code: `
+				@layer utilities { .visually-hidden { position: absolute; } }
+				[data-component="article"] { color: black; }
+				@scope ([data-component="article"]) to ([data-component]) { .hljs-keyword { color: purple; } }
+			`,
+		},
+		{
+			description: "a class on the document element, which is no component",
+			code: `:root.dark { color-scheme: dark; }`,
+		},
+		{
+			description: "a lone class with plain declarations, which may be a utility imported into its layer",
+			code: `
+				.visually-hidden { position: absolute; clip-path: inset(50%); }
+				.frame { display: block; }
+				.frame img { inline-size: 100%; }
+				.link:hover { text-decoration: underline; }
+			`,
+		},
+	],
+	reject: [
+		{
+			description: "a class root block and a class scope, each reported where it's written",
+			code: `
+				.pager { display: flex; &:hover { color: gray; } }
+				@scope (.pager) to ([data-component]) { [data-part="link"] { padding: 0; } }
+			`,
+			warnings: [
+				{
+					message: `Unexpected class root ".pager". The componentRoot setting is "attribute", so write "[data-component="pager"]" and check the root's markup has it. If it's a utility, move it into the "utilities" layer instead.`,
+					line: 1,
+					column: 1,
+					endLine: 1,
+					endColumn: 7,
+				},
+				{
+					message: `Unexpected class ".pager" as the scope's root. The componentRoot setting is "attribute", so write "[data-component="pager"]".`,
+					line: 2,
+					column: 9,
+					endLine: 2,
+					endColumn: 15,
+				},
+			],
+		},
+		{
+			description: "the suggestion takes the component's name: the tag, else the class in kebab-case",
+			code: `
+				.DocsPager { --s-gap: 0; gap: var(--s-gap); }
+				/** @component tabs */
+				.TabsRoot { display: grid; }
+			`,
+			warnings: [
+				{
+					message: `Unexpected class root ".DocsPager". The componentRoot setting is "attribute", so write "[data-component="docs-pager"]" and check the root's markup has it. If it's a utility, move it into the "utilities" layer instead.`,
+					line: 1,
+					column: 1,
+					endLine: 1,
+					endColumn: 11,
+				},
+				{
+					message: `Unexpected class root ".TabsRoot". The componentRoot setting is "attribute", so write "[data-component="tabs"]" and check the root's markup has it. If it's a utility, move it into the "utilities" layer instead.`,
+					line: 3,
+					column: 1,
+					endLine: 3,
+					endColumn: 10,
+				},
+			],
+		},
+		{
+			description: "a class root that shows it's a component by a part, a slot or a state variable",
+			code: `
+				.card { & > [data-part="footer"] > [data-slot="action"] { justify-self: end; } }
+				.button { --s-opacity: 1; opacity: var(--s-opacity); }
+			`,
+			warnings: [
+				{
+					message: `Unexpected class root ".card". The componentRoot setting is "attribute", so write "[data-component="card"]" and check the root's markup has it. If it's a utility, move it into the "utilities" layer instead.`,
+					line: 1,
+					column: 1,
+					endLine: 1,
+					endColumn: 6,
+				},
+				{
+					message: `Unexpected class root ".button". The componentRoot setting is "attribute", so write "[data-component="button"]" and check the root's markup has it. If it's a utility, move it into the "utilities" layer instead.`,
+					line: 2,
+					column: 1,
+					endLine: 2,
+					endColumn: 8,
+				},
+			],
+		},
+		{
+			description: "a class written beside the attribute",
+			code: `[data-component="tabs"].tabs { display: grid; }`,
+			warnings: [
+				{
+					message: `Unexpected class root ".tabs" beside "[data-component="tabs"]". The componentRoot setting is "attribute", so remove ".tabs".`,
+					line: 1,
+					column: 24,
+					endLine: 1,
+					endColumn: 29,
+				},
+			],
+		},
+		{
+			description: "a part outside the scope of a component named by its attribute",
+			code: `[data-component="tabs"] > [data-part="list"] { display: flex; }`,
+			warnings: [
+				{
+					message: `Unexpected part "list" outside its component's scope. Move it into "${scope('[data-component="tabs"]')}".`,
+					line: 1,
+					column: 27,
+					endLine: 1,
+					endColumn: 45,
+				},
+			],
+		},
+	],
+});
+
+testRule(partsInScope, {
+	settings: { componentRoot: "class" },
+	accept: [
+		{
+			description: "a class root with the attribute beside it",
+			code: `
+				.pager[data-component="pager"] { display: flex; }
+				@scope (.pager) to ([data-component]) { [data-part="link"] { padding: 0; } }
+			`,
+		},
+	],
+	reject: [
+		{
+			description: "an attribute root block and scope",
+			code: `
+				[data-component="pager"] { display: flex; }
+				@scope ([data-component="pager"]) to ([data-component]) { [data-part="link"] { padding: 0; } }
+			`,
+			warnings: [
+				{
+					message: `Unexpected attribute root "[data-component="pager"]". The componentRoot setting is "class", so write ".pager" and give the root that class.`,
+					line: 1,
+					column: 1,
+					endLine: 1,
+					endColumn: 25,
+				},
+				{
+					message: `Unexpected "[data-component="pager"]" as the scope's root. The componentRoot setting is "class", so write ".pager".`,
+					line: 2,
+					column: 9,
+					endLine: 2,
+					endColumn: 33,
+				},
+			],
+		},
+		{
+			description: "a name that can't be written as a class without escapes",
+			code: `[data-component="2col"] { display: grid; }`,
+			warnings: [
+				{
+					message: `Unexpected attribute root "[data-component="2col"]". The componentRoot setting is "class", so name the root by a class and give the root that class.`,
+					line: 1,
+					column: 1,
+					endLine: 1,
+					endColumn: 24,
 				},
 			],
 		},

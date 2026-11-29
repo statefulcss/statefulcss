@@ -157,6 +157,7 @@ The rules share the project's settings, written once in `statefulcss.config.json
 | Setting                                                | Default                                                            |
 | ------------------------------------------------------ | ------------------------------------------------------------------ |
 | `componentAttribute`, `partAttribute`, `slotAttribute` | `data-component`, `data-part`, `data-slot`                         |
+| `componentRoot`                                        | `attribute` (or `class`, for CSS Modules)                          |
 | `themeAttribute`, `baseTheme`, `themeFiles`            | `data-theme`, `base`, `["**/styles/themes/**"]`                    |
 | `blockingStates`                                       | `:disabled`, `[aria-disabled="true"]`, `[data-loading]`, `[inert]` |
 | `interactionStates`                                    | `:hover`, `:focus`, `:focus-visible`, `:focus-within`, `:active`   |

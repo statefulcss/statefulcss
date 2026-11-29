@@ -5,7 +5,7 @@
  * Button
  * @component button
  */
-.button {
+[data-component="button"] {
 	--_background-color: var(--t-color-neutral-100);
 	--_background-color-hover: var(--t-color-neutral-200);
 	--_background-color-active: var(--t-color-neutral-300);

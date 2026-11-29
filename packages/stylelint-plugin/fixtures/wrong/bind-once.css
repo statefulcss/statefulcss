@@ -4,7 +4,7 @@
  * Link
  * @component link
  */
-.link {
+[data-component="link"] {
 	color: var(--t-color-link);
 
 	&:where(:not(:disabled, [aria-disabled="true"], [data-loading], [inert])) {

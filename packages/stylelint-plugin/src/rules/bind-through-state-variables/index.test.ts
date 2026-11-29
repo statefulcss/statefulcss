@@ -740,7 +740,8 @@ testRule(bindThroughStateVariables, {
 // An element reading its owner's changing private binds the property through its own state variable. The advice,
 // followed word for word, passes every rule; a part variable's default would be one the owner never changes.
 describe("an element reading its owner's changing private, with the advice followed", () => {
-	const project = temporaryProject();
+	// The cases write class roots, so the project chooses them.
+	const project = temporaryProject({ componentRoot: "class" });
 	const cases: [description: string, reported: string, followed: string][] = [
 		[
 			"a part",

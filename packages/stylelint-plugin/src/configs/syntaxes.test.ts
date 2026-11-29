@@ -8,6 +8,9 @@ import { dedent, temporaryProject } from "../testing/test-rule.js";
 import compatible from "./compatible.js";
 import recommended from "./recommended.js";
 
+/** The cases write class roots, so their project chooses them. */
+const classRoots = { componentRoot: "class" } as const;
+
 /** The setup the package README gives for Sass and Vue: `recommended`, and a parser for each by file name. */
 const setup: stylelint.Config = {
 	extends: [recommended],
@@ -168,7 +171,7 @@ const sassModule = `
 `;
 
 describe("recommended in Sass, Vue and CSS Modules", () => {
-	const project = temporaryProject();
+	const project = temporaryProject(classRoots);
 
 	it("passes correct files, with the parsers the README gives", async () => {
 		expect(
@@ -405,7 +408,7 @@ const card = (style: string, limit: string, content: string, slot: string) => `
 `;
 
 describe("recommended in Astro and Svelte components", () => {
-	const project = temporaryProject();
+	const project = temporaryProject(classRoots);
 
 	it("passes the @scope limit each kind of <style> ships as the component attribute", async () => {
 		const global = ":global([data-component])";

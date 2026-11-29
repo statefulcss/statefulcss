@@ -4,7 +4,7 @@
  * Card
  * @component card
  */
-.card {
+[data-component="card"] {
 	--p-title-color: var(--t-color-text);
 	--p-body-color: var(--t-color-text-muted);
 
@@ -14,7 +14,7 @@
 	}
 }
 
-@scope (.card) to ([data-component]) {
+@scope ([data-component="card"]) to ([data-component]) {
 	[data-part="title"] {
 		color: var(--p-title-color);
 	}

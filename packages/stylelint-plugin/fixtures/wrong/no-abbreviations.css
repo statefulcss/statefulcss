@@ -4,7 +4,7 @@
  * Button
  * @component btn
  */
-.btn {
+[data-component="btn"] {
 	--s-opacity: 1;
 	opacity: var(--s-opacity);
 }

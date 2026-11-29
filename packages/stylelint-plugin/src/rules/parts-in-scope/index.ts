@@ -7,6 +7,10 @@ import type { Block, Component, Condition, Element, Model, Position, Scope, Step
 import { defineRule, type Finding } from "../rule.js";
 
 const messages = {
+	slotWithoutGlobal: (slot: string, written: string) =>
+		`Unexpected ${slot} without ":global()" in an Astro <style>. Astro adds this file's scope to it, so a component from another file placed there won't match. Write ":global(${written})".`,
+	classPlacement: (written: string, name: string, slot: string) =>
+		`Unexpected "${written}" selected from a root block: it's the root of the component "${name}". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="${name}" and write "${slot}".`,
 	classRoot: (root: string, attribute: string) =>
 		`Unexpected class root "${root}". The componentRoot setting is "attribute", so write "${attribute}" and check the root's markup has it. If it's a utility, move it into the "utilities" layer instead.`,
 	classBesideAttribute: (root: string, attribute: string) =>
@@ -94,6 +98,7 @@ export default defineRule<Record<never, never>, Key>({
 		};
 
 		checkRootForms(model, settings, report);
+		checkPlacements(model, settings, report);
 		const siblings = checkPlacementPaths(model, report);
 		checkReferences(model, settings, siblings, report);
 		checkScopes(model, settings, report);
@@ -183,6 +188,47 @@ function showsComponent(model: Model, component: Component): boolean {
 	});
 }
 
+/**
+ * What a root block selects on its way down, outside the scope: a slot in an Astro scoped `<style>` written without
+ * `:global()`, and another component's root selected by its class. Both are warnings: the CSS works while everything
+ * stays in this file.
+ */
+function checkPlacements(model: Model, settings: Settings, report: Report): void {
+	const classRoots = new Map<string, Component>();
+	for (const component of model.components)
+		if (component.identity.kind === "class") classRoots.set(component.identity.className, component);
+	const slotPattern = new RegExp(`^\\[\\s*${escaped(settings.slotAttribute)}\\s*(?:[~|^$*]?=|\\])`, "i");
+	for (const block of model.blocks) {
+		if (block.reach !== "descendant" || !owned(model, block)) continue;
+		const element = model.elements[block.element];
+		const owner = element && "component" in element ? element.component : undefined;
+		const scoped = element !== undefined && model.sheets[element.sheet]?.scopesLimits === true;
+		block.path.forEach((step, index) => {
+			if (index === 0) return;
+			if (scoped && (step.names === "slot" || slotPattern.test(step.text))) {
+				const slot =
+					step.names === "slot" && step.name !== undefined ? `slot "${step.name}"` : `"${step.text}"`;
+				report({ message: "slotWithoutGlobal", args: [slot, step.text], at: step.at, severity: "warning" });
+				return;
+			}
+			const className = /^\.([-\w]+)$/.exec(step.text)?.[1];
+			const other = className === undefined ? undefined : classRoots.get(className);
+			if (!other || other.id === owner) return;
+			report({
+				message: "classPlacement",
+				args: [step.text, other.name, `& > [${settings.slotAttribute}="${other.name}"]`],
+				at: step.at,
+				severity: "warning",
+			});
+		});
+	}
+}
+
+/** Text to match literally inside a regular expression. */
+function escaped(text: string): string {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
 /** A class from a component's name, when the name can be written as one without escapes: `docs-pager` → `.docs-pager`. */
 function classFor(name: string): string | undefined {
 	return /^-?[_a-zA-Z][-\w]*$/.test(name) ? `.${name}` : undefined;
@@ -203,8 +249,7 @@ function besideAttribute(at: Position, componentAttribute: string): boolean {
 		if (text[end] === "[") end = text.indexOf("]", end) + 1 || text.length;
 		else end++;
 	}
-	const attribute = componentAttribute.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-	return new RegExp(`\\[\\s*${attribute}\\s*=`, "i").test(text.slice(start, end));
+	return new RegExp(`\\[\\s*${escaped(componentAttribute)}\\s*=`, "i").test(text.slice(start, end));
 }
 
 /**

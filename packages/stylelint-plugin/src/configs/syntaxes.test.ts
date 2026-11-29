@@ -440,7 +440,7 @@ describe("recommended in Astro and Svelte components", () => {
 			await lintFiles(
 				project(),
 				{
-					"src/scoped.astro": card("<style>", "[data-component]", "p", '[data-slot="action"]'),
+					"src/scoped.astro": card("<style>", "[data-component]", "p", ':global([data-slot="action"])'),
 					"src/global.astro": card("<style is:global>", global, "p", '[data-slot="action"]'),
 					"src/card.svelte": card("<style>", global, "p", '[data-slot="action"]'),
 					"src/card.vue": `<template><div></div></template>\n${card("<style scoped>", global, ":deep(p)", '[data-slot="action"]')}`,
@@ -452,6 +452,24 @@ describe("recommended in Astro and Svelte components", () => {
 			[path.join("src", "global.astro")]: ["8: statefulcss/parts-in-scope"],
 			[path.join("src", "card.svelte")]: ["8: statefulcss/parts-in-scope"],
 			[path.join("src", "card.vue")]: ["10: statefulcss/parts-in-scope"],
+		});
+	});
+	it("warns about a slot placed without :global() in an Astro scoped <style> only", async () => {
+		const global = ":global([data-component])";
+		expect(
+			await lintFiles(
+				project(),
+				{
+					"src/scoped.astro": card("<style>", global, ":global(p)", '[data-slot="action"]'),
+					"src/valueless.astro": card("<style>", global, ":global(p)", "[data-slot]"),
+					"src/global.astro": card("<style is:global>", "[data-component]", "p", '[data-slot="action"]'),
+				},
+				components,
+			),
+		).toEqual({
+			[path.join("src", "scoped.astro")]: ["6: statefulcss/parts-in-scope"],
+			[path.join("src", "valueless.astro")]: ["6: statefulcss/parts-in-scope"],
+			[path.join("src", "global.astro")]: [],
 		});
 	});
 });

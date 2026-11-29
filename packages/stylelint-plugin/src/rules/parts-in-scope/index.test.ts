@@ -1313,3 +1313,43 @@ testRule(partsInScope, {
 		},
 	],
 });
+
+// Placing another component by its class, from a root block: a warning.
+const classPlacement = (written: string, name: string) =>
+	`Unexpected "${written}" selected from a root block: it's the root of the component "${name}". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="${name}" and write "& > [data-slot="${name}"]".`;
+
+testRule(partsInScope, {
+	settings: { componentRoot: "class" },
+	accept: [
+		{
+			description: "placing through a slot, and a class that isn't a component here",
+			code: `
+				.docs { display: grid; & > [data-slot="sidebar"] { grid-area: sidebar; } & > .hint { margin: 0; } }
+				.sidebar { display: block; }
+			`,
+		},
+		{
+			description: "a component selecting its own class in a variant",
+			code: `.docs { display: grid; &.docs-wide { gap: 0; } }`,
+		},
+	],
+	reject: [
+		{
+			description: "another component's root selected by its class",
+			code: `
+				.docs { display: grid; & > .sidebar { grid-area: sidebar; } }
+				.sidebar { display: block; }
+			`,
+			warnings: [
+				{
+					message: classPlacement(".sidebar", "sidebar"),
+					line: 1,
+					column: 28,
+					endLine: 1,
+					endColumn: 36,
+					severity: "warning",
+				},
+			],
+		},
+	],
+});

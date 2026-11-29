@@ -2,7 +2,7 @@
 
 A component's parts are styled only inside its `@scope (root) to ([data-component])`, written after its root block.
 
-Severity: error. Fixable: no.
+Severity: error, and a warning for the two placement checks. Fixable: no.
 
 ## Checks
 
@@ -27,6 +27,9 @@ Severity: error. Fixable: no.
 - There's no `--fix`. Changing a root's form without the markup drops the component's styles. Removing `:scope ` lowers a rule's specificity, and turning `& >` into `:scope >` raises it, so either can change which rule wins against another in the scope. The author makes the change and checks it.
 - The same holds for the scope's own root: a condition there (`@scope ([data-component="button"]:hover) to ([data-component])`) is a variant or state selecting the parts. It belongs in the root block, setting part variables that the parts read.
 - A `[data-part]` attribute on a component root's own compound (`[data-component="tab"][data-part="tab"]`) is reported: an element is a component or a part, never both.
+- **Two warnings about placing other components from the root block:**
+  - in an Astro `<style>` (without `is:global` or `is:inline`), a slot written without `:global()`: `& > [data-slot="action"]`. Astro adds the file's scope to it, so a component from another file placed there won't match. It works while both are in the same file, which is why it's a warning. `[data-slot]` with no value counts too;
+  - another component's root selected by its class: `& > .sidebar`, where this file styles `.sidebar` as a component. It stops working when Sidebar moves to its own file (Astro scopes the class) or under CSS Modules (the class is hashed). The slot is the selector that survives both. A class the file doesn't style as a component isn't reported, since one file can't tell what it is.
 - One finding for each written thing: a selector list under two components (`[data-component="card"], [data-component="button"] { & [data-part="icon"] { … } }`) gets one finding that names both scopes.
 
 ## Why
@@ -90,6 +93,62 @@ Fixed, by hand, with `data-component="pager"` on the root's markup:
 With `"componentRoot": "class"`, it's the other way round: the attribute root is reported, and `.pager` is suggested. A class root can't show a missing `data-component`, so the markup still needs it for the scope's limit to work.
 
 A class root is reported only when the file shows it's a component: it has a scope, an `@component` tag, a part, a slot, a state, part or private variable on its root, or `data-component` beside the class. A lone class with plain declarations (`.visually-hidden { … }`) isn't reported: it may be a utility that `@import url("utilities.css") layer(utilities)` puts in its layer, which its own file can't show. A class written directly in `@layer utilities` is never a component.
+
+### Placing another component by its class (warning)
+
+Reported:
+
+```css
+[data-component="docs"] {
+	display: grid;
+
+	& > .sidebar {
+		grid-area: sidebar;
+	}
+}
+
+.sidebar {
+	display: block;
+}
+```
+
+Fixed: the Sidebar's root carries `data-slot="sidebar"`.
+
+```css
+[data-component="docs"] {
+	display: grid;
+
+	& > [data-slot="sidebar"] {
+		grid-area: sidebar;
+	}
+}
+```
+
+### A slot without `:global()` in an Astro `<style>` (warning)
+
+Reported:
+
+```astro
+<style>
+	[data-component="card"] {
+		& > [data-slot="action"] {
+			justify-self: end;
+		}
+	}
+</style>
+```
+
+Fixed:
+
+```astro
+<style>
+	[data-component="card"] {
+		& > :global([data-slot="action"]) {
+			justify-self: end;
+		}
+	}
+</style>
+```
 
 ### A limit that stops at any class
 

@@ -4,7 +4,7 @@
  * Tabs
  * @component tabs
  */
-.tabs {
+[data-component="tabs"] {
 	--q-tabs-blocked: false;
 	--p-tab-color: var(--c-tabs-tab-color, var(--t-color-text-muted));
 	&[aria-disabled="true"] {
@@ -13,7 +13,7 @@
 	}
 }
 
-@scope (.tabs) to ([data-component]) {
+@scope ([data-component="tabs"]) to ([data-component]) {
 	[data-part="tab"] {
 		--s-color: var(--p-tab-color); /* the tab's own, starting from what Tabs prepared */
 		--p-after-block-size: 0; /* the tab feeds its own ::after */

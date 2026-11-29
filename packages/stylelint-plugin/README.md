@@ -134,12 +134,15 @@ Each rule's page has its checks, its cases and its options. The pages ship with 
 | [`blocking-states-win`](./src/rules/blocking-states-win/README.md)                     | Interaction states sit inside a guard that lists every blocking state, focus stays outside it, and blocking states set only their own look.       | warning  | yes     |
 | [`visited-colors-only`](./src/rules/visited-colors-only/README.md)                     | A `:visited` block declares only its color properties, set directly.                                                                              | error    | no      |
 | [`no-undeclared-state-variables`](./src/rules/no-undeclared-state-variables/README.md) | Every state variable and private an element reads or changes is declared on that element, or by its owner for it.                                 | error    | no      |
+| [`no-unchanged-state-variables`](./src/rules/no-unchanged-state-variables/README.md)   | A state variable is changed by a variant, a state or a query.                                                                                     | warning  | no      |
 | [`parts-in-scope`](./src/rules/parts-in-scope/README.md)                               | A component's parts are styled only inside its `@scope (root) to ([data-component])`.                                                             | error    | no      |
 | [`part-variables`](./src/rules/part-variables/README.md)                               | A part variable is written only by the owner of the part it names, and read only by that part.                                                    | error    | no      |
+| [`state-variable-names`](./src/rules/state-variable-names/README.md)                   | A state variable is named after the property that reads it and holds its whole value; a part variable too, after its part.                        | error    | no      |
+| [`component-variables-read-only`](./src/rules/component-variables-read-only/README.md) | A component never writes its own component variables.                                                                                             | error    | no      |
 | [`no-abbreviations`](./src/rules/no-abbreviations/README.md)                           | Names that other people and tools read use full words.                                                                                            | warning  | no      |
 | [`config-check`](./src/rules/config-check/README.md)                                   | The rules that keep a promise together are switched on together, and no rule the methodology contradicts is on.                                   | warning  | no      |
 
-A rule is written with its namespace in a config: `"statefulcss/bind-once": true`. `no-undeclared-state-variables` reports a variable no part reads as a warning, and its other problems as errors.
+A rule is written with its namespace in a config: `"statefulcss/bind-once": true`. `no-undeclared-state-variables` reports a state variable nothing reads, and a variable no part reads, as warnings, and its other problems as errors.
 
 `config-check` reads the Stylelint config, not the stylesheet, and says each problem once for a run: once for a `stylelint` command, on the first file it's shown on, and on every file an editor shows, since an editor lints each file in a run of its own. Two things change that count. With `--cache`, a file whose result is cached isn't linted, so a run that lints only cached files doesn't say it. And files given different `referenceFiles` in one run each get it once. It's reported on the file's first line, or in a `.vue` file where its first `<style>` block's content starts. A project that switches one of those rules off on purpose switches this one off too.
 
@@ -157,6 +160,7 @@ The rules share the project's settings, written once in `statefulcss.config.json
 | Setting                                                | Default                                                            |
 | ------------------------------------------------------ | ------------------------------------------------------------------ |
 | `componentAttribute`, `partAttribute`, `slotAttribute` | `data-component`, `data-part`, `data-slot`                         |
+| `componentRoot`                                        | `attribute` (or `class`, for CSS Modules)                          |
 | `themeAttribute`, `baseTheme`, `themeFiles`            | `data-theme`, `base`, `["**/styles/themes/**"]`                    |
 | `blockingStates`                                       | `:disabled`, `[aria-disabled="true"]`, `[data-loading]`, `[inert]` |
 | `interactionStates`                                    | `:hover`, `:focus`, `:focus-visible`, `:focus-within`, `:active`   |

@@ -967,3 +967,49 @@ describe("Vue files", () => {
 		]);
 	});
 });
+
+describe("root blocks", () => {
+	const written = (model: Model) =>
+		model.components.map((component) =>
+			component.rootBlocks.map(({ kind, at }) => {
+				const node = at.node;
+				const text = node.type === "rule" ? node.selector : node.params;
+				return [kind, text.slice(at.index, at.endIndex)];
+			}),
+		);
+
+	inEverySyntax("each place a selector outside the scope names the root, once", ({ read }) => {
+		const model = read(`
+			.card { color: black; &:hover { color: gray; } }
+			.card[data-size="small"], main .card { padding: 0; }
+			@scope (.card) to ([data-component]) { [data-part="title"] { color: black; } }
+		`);
+		expect(written(model)).toEqual([
+			[
+				["class", ".card"],
+				["class", ".card"],
+				["class", ".card"],
+			],
+		]);
+	});
+
+	inEverySyntax("an attribute rule joined to a class root keeps its own form", ({ read }) => {
+		const model = read(`
+			.tabs { display: grid; }
+			[data-component="tabs"]:hover { color: gray; }
+		`);
+		expect(written(model)).toEqual([
+			[
+				["class", ".tabs"],
+				["attribute", '[data-component="tabs"]'],
+			],
+		]);
+	});
+
+	inEverySyntax("a file with only a scope has none", ({ read }) => {
+		const model = read(
+			`@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { gap: 0; } }`,
+		);
+		expect(written(model)).toEqual([[]]);
+	});
+});

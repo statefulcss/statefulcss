@@ -115,10 +115,10 @@ if supports_stylelint_18; then
 		"$packs"/statefulcss-stylelint-plugin-*.tgz \
 		stylelint@18
 
-	printf '.button {\n\tcolor: red;\n}\n' >fixture.css
+	printf '[data-component="button"] {\n\tcolor: red;\n}\n' >fixture.css
 	# The hover repeats "opacity" instead of setting its state variable, and isn't guarded against :disabled.
 	cat >wrong.css <<'CSS'
-.button {
+[data-component="button"] {
 	--s-opacity: 1;
 	opacity: var(--s-opacity);
 

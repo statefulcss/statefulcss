@@ -4,7 +4,7 @@
  * Card
  * @component card
  */
-.card {
+[data-component="card"] {
 	--p-title-color: var(--t-color-text);
 
 	&[data-tone="muted"] {
@@ -12,6 +12,6 @@
 	}
 }
 
-.card [data-part="title"] {
+[data-component="card"] [data-part="title"] {
 	color: var(--p-title-color);
 }

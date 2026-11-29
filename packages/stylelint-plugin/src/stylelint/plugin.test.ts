@@ -187,7 +187,9 @@ const rename: RuleDefinition<Record<never, never>, "renamed" | "old"> = {
 	},
 };
 
+// The fix renames a class scope root, so the project chooses class roots.
 testRule(rename, {
+	settings: { componentRoot: "class" },
 	reject: [
 		{
 			description: "a fix after two comments side by side, one of which PostCSS leaves out",

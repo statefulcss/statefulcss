@@ -9,8 +9,11 @@ export const ruleNames: readonly string[] = [
 	"statefulcss/blocking-states-win",
 	"statefulcss/visited-colors-only",
 	"statefulcss/no-undeclared-state-variables",
+	"statefulcss/no-unchanged-state-variables",
 	"statefulcss/parts-in-scope",
 	"statefulcss/part-variables",
+	"statefulcss/state-variable-names",
+	"statefulcss/component-variables-read-only",
 	"statefulcss/no-abbreviations",
 	"statefulcss/config-check",
 ];

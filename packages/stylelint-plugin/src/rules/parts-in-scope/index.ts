@@ -1,11 +1,32 @@
 // `parts-in-scope` (rule 9): a component's parts are styled only inside its `@scope (root) to ([data-component])`,
-// written after its root block, and inside that scope `:scope` appears only as `:scope >`.
+// written after its root block, and inside that scope `:scope` appears only as `:scope >`. The root is written in the
+// form the `componentRoot` setting names: the component attribute, or a class.
 import type { Settings } from "@statefulcss/config";
 import type { Block, Component, Condition, Element, Model, Position, Scope, Step } from "@statefulcss/core";
 
 import { defineRule, type Finding } from "../rule.js";
 
 const messages = {
+	slotWithoutGlobal: (slot: string, written: string) =>
+		`Unexpected ${slot} without ":global()" in an Astro <style>. Astro adds this file's scope to it, so a component from another file placed there won't match. Write ":global(${written})".`,
+	classPlacementPath: (written: string, name: string, slot: string) =>
+		`Unexpected "${written}" selected from a root block: it's the root of the component "${name}". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="${name}", and step from the root through parts, each with ">", into "${slot}".`,
+	classPlacementInside: (written: string, name: string, slot: string) =>
+		`Unexpected "${written}" selected from a root block, styling inside the component "${name}". What's inside a component is styled in its own file, so move this rule there; place the component itself through a slot: give its root data-slot="${name}" and select it with "${slot}".`,
+	classPlacement: (written: string, name: string, slot: string) =>
+		`Unexpected "${written}" selected from a root block: it's the root of the component "${name}". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="${name}" and write "${slot}".`,
+	classRoot: (root: string, attribute: string) =>
+		`Unexpected class root "${root}". The componentRoot setting is "attribute", so write "${attribute}" and check the root's markup has it. If it's a utility, move it into the "utilities" layer instead.`,
+	classBesideAttribute: (root: string, attribute: string) =>
+		`Unexpected class root "${root}" beside "${attribute}". The componentRoot setting is "attribute", so remove "${root}".`,
+	classScopeRoot: (root: string, attribute: string) =>
+		`Unexpected class "${root}" as the scope's root. The componentRoot setting is "attribute", so write "${attribute}".`,
+	attributeRoot: (root: string, className: string) =>
+		`Unexpected attribute root "${root}". The componentRoot setting is "class", so write "${className}" and give the root that class.`,
+	attributeScopeRoot: (root: string, className: string) =>
+		`Unexpected "${root}" as the scope's root. The componentRoot setting is "class", so write "${className}".`,
+	attributeRootUnnamed: (root: string) =>
+		`Unexpected attribute root "${root}". The componentRoot setting is "class", so name the root by a class and give the root that class.`,
 	outside: (part: string, scope: string) =>
 		`Unexpected ${part} outside its component's scope. Move it into "${scope}".`,
 	outsideAnyComponent: (part: string) =>
@@ -80,8 +101,11 @@ export default defineRule<Record<never, never>, Key>({
 			findings.push(finding);
 		};
 
+		checkRootForms(model, settings, report);
+		// A part on the way to a class the placement check reports becomes a placement path once the class is a slot.
+		const placed = checkPlacements(model, settings, report);
 		const siblings = checkPlacementPaths(model, report);
-		checkReferences(model, settings, siblings, report);
+		checkReferences(model, settings, [...siblings, ...placed], report);
 		checkScopes(model, settings, report);
 		checkBlocksInScopes(model, report);
 		return findings;
@@ -89,6 +113,255 @@ export default defineRule<Record<never, never>, Key>({
 });
 
 type Report = (finding: Finding<Key>) => void;
+
+/**
+ * Every root block and component scope written in the form the `componentRoot` setting doesn't allow. Core still
+ * reads the other form as the component, so its parts and variables are checked as usual and the form is reported
+ * once, where it's written. No fix: the markup has to change with the selector.
+ */
+function checkRootForms(model: Model, settings: Settings, report: Report): void {
+	const allowed = settings.componentRoot;
+	for (const component of model.components) {
+		// A lone class block may be a utility that an `@import … layer(utilities)` puts in its layer, which its own
+		// file can't show. A class root is reported only once the file shows it's a component.
+		if (
+			component.identity.kind === "class" &&
+			allowed === "attribute" &&
+			!evident(model, settings, component)
+		)
+			continue;
+		const attribute = `[${settings.componentAttribute}="${component.name}"]`;
+		const className = classFor(component.name);
+		for (const identity of component.rootBlocks) {
+			if (identity.kind === allowed) continue;
+			const root = textAt(identity.at);
+			if (identity.kind === "class") {
+				const beside = attributeBeside(identity.at, settings.componentAttribute);
+				// A class beside the attribute that doesn't repeat the component's name is a condition
+				// (`[data-component="card"].is-open`), and one inside a function (`:where(.tabs)`) can't be removed
+				// alone: either way, removing it would change what the rule selects.
+				if (beside && (beside.nested || !namesComponent(beside.value, identity.className, component)))
+					continue;
+				report(
+					beside === undefined
+						? { message: "classRoot", args: [root, attribute], at: identity.at }
+						: {
+								message: "classBesideAttribute",
+								args: [root, `[${settings.componentAttribute}="${beside.value}"]`],
+								at: identity.at,
+							},
+				);
+			} else if (className) report({ message: "attributeRoot", args: [root, className], at: identity.at });
+			else report({ message: "attributeRootUnnamed", args: [root], at: identity.at });
+		}
+	}
+	for (const scope of model.scopes) {
+		if (scope.nested || scope.component === undefined || scope.rootKind === undefined) continue;
+		if (scope.rootKind === allowed) continue;
+		const component = model.components[scope.component];
+		if (!component || scope.root === undefined) continue;
+		const index = scope.node.params.indexOf(scope.root);
+		const at =
+			index === -1 ? paramsOf(scope) : { node: scope.node, index, endIndex: index + scope.root.length };
+		if (scope.rootKind === "class")
+			report({
+				message: "classScopeRoot",
+				args: [scope.root, `[${settings.componentAttribute}="${component.name}"]`],
+				at,
+			});
+		else {
+			const className = classFor(component.name);
+			report(
+				className
+					? { message: "attributeScopeRoot", args: [scope.root, className], at }
+					: { message: "attributeRootUnnamed", args: [scope.root], at },
+			);
+		}
+	}
+}
+
+/**
+ * Whether the file shows a class root is a component: what `showsComponent` looks for, or the component attribute
+ * beside the class with the component's own name.
+ */
+function evident(model: Model, settings: Settings, component: Component): boolean {
+	if (showsComponent(model, component)) return true;
+	return component.rootBlocks.some((identity) => {
+		if (identity.kind !== "class") return false;
+		const beside = attributeBeside(identity.at, settings.componentAttribute);
+		return beside !== undefined && namesComponent(beside.value, identity.className, component);
+	});
+}
+
+/** Whether an attribute value names the same component as the class beside it: `tabs` beside `.tabs`. */
+function namesComponent(value: string, className: string, component: Component): boolean {
+	return value === component.name || value === className;
+}
+
+/**
+ * Whether a component is more than a class with plain declarations: it has a scope, a tag, a part, a slot, or a state,
+ * part or private variable on its root.
+ */
+function showsComponent(model: Model, component: Component): boolean {
+	if (component.scopes.length > 0 || component.nameFrom === "tag") return true;
+	return component.elements.some((id) => {
+		const element = model.elements[id];
+		if (element?.kind === "part" || element?.kind === "slot") return true;
+		if (element?.kind !== "root") return false;
+		return element.variables.some((variable) => {
+			const role = model.variables[variable]?.role;
+			return role === "state" || role === "part" || role === "private";
+		});
+	});
+}
+
+/**
+ * What a root block selects on its way down, outside the scope: a slot in an Astro scoped `<style>` written without
+ * `:global()`, and another component's root selected by its class. Both are warnings: the CSS works while everything
+ * stays in this file.
+ */
+function checkPlacements(model: Model, settings: Settings, report: Report): Position[] {
+	const placed: Position[] = [];
+	const classRoots = new Map<string, Component>();
+	for (const component of model.components)
+		if (component.identity.kind === "class" && evident(model, settings, component))
+			classRoots.set(component.identity.className, component);
+	const slotPattern = new RegExp(`^\\[\\s*${escaped(settings.slotAttribute)}\\s*(?:[~|^$*]?=|\\])`, "i");
+	for (const block of model.blocks) {
+		if (block.reach !== "descendant" || !owned(model, block)) continue;
+		const element = model.elements[block.element];
+		const owner = element && "component" in element ? element.component : undefined;
+		const scoped = element !== undefined && model.sheets[element.sheet]?.scopesLimits === true;
+		block.path.forEach((step, index) => {
+			if (index === 0) return;
+			if (scoped && (step.names === "slot" || slotPattern.test(step.text))) {
+				const slot =
+					step.names === "slot" && step.name !== undefined ? `slot "${step.name}"` : `"${step.text}"`;
+				report({ message: "slotWithoutGlobal", args: [slot, step.text], at: step.at, severity: "warning" });
+				return;
+			}
+			const className = /^\.([-\w]+)$/.exec(step.text)?.[1];
+			const other = className === undefined ? undefined : classRoots.get(className);
+			if (!other || other.id === owner) return;
+			// In an Astro scoped `<style>`, the slot is written through `:global()`.
+			const attribute = `[${settings.slotAttribute}="${other.name}"]`;
+			const slot = scoped ? `:global(${attribute})` : attribute;
+			const between = block.path.slice(1, index);
+			// The parts on the way become a placement path once the class is a slot, so they aren't reported as
+			// outside the scope too: moving them into the scope would leave the slotted component out.
+			placed.push(...between.filter((one) => one.names === "part").map((one) => one.at));
+			// The conditions written on one step of the path, as written: `[data-open]`, `:first-child`, `:hover`.
+			const conditionsAt = (at: number): string =>
+				block.conditions
+					.filter((condition) => condition.step === at)
+					.map((condition) => condition.text)
+					.join("");
+			// The rule styles something inside the other component (`.pager > span`, `.pager::after`): that belongs
+			// in its own file, whatever the path.
+			const inside = index < block.path.length - 1 || element?.kind === "pseudo-element";
+			if (inside) {
+				report({
+					message: "classPlacementInside",
+					args: [step.text, other.name, slot],
+					at: step.at,
+					severity: "warning",
+				});
+				return;
+			}
+			// A placement path steps from the root through parts, each with `>`. Otherwise no selector can be
+			// suggested by replacing the class alone.
+			if (step.combinator !== ">" || between.some((one) => one.combinator !== ">" || one.names !== "part")) {
+				report({
+					message: "classPlacementPath",
+					args: [step.text, other.name, slot],
+					at: step.at,
+					severity: "warning",
+				});
+				return;
+			}
+			// The path with only the class replaced, every condition kept, the root's included:
+			// `&[data-open] > [data-part="footer"]:first-child > [data-slot="pager"]:hover`.
+			const path = between.map((one, at) => ` > ${one.text}${conditionsAt(at + 1)}`).join("");
+			report({
+				message: "classPlacement",
+				args: [step.text, other.name, `&${conditionsAt(0)}${path} > ${slot}${conditionsAt(index)}`],
+				at: step.at,
+				severity: "warning",
+			});
+		});
+	}
+	return placed;
+}
+
+/** Text to match literally inside a regular expression. */
+function escaped(text: string): string {
+	return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/** A class from a component's name, when the name can be written as one without escapes: `docs-pager` → `.docs-pager`. */
+function classFor(name: string): string | undefined {
+	return /^-?[_a-zA-Z][-\w]*$/.test(name) ? `.${name}` : undefined;
+}
+
+/** What sits beside a class in its compound: the component attribute's value, and whether the class is inside a function. */
+interface Beside {
+	/** The value of a component attribute written at the compound's own level, not inside `:not()` or `:is()`. */
+	readonly value: string;
+	/** The class sits inside a function (`:where(.tabs)`), so removing it would leave the function empty or change it. */
+	readonly nested: boolean;
+}
+
+/**
+ * The component attribute beside a class (`tabs` for `[data-component="tabs"].tabs`), or undefined. Only an attribute
+ * at the compound's own level counts: inside `:not()` it's excluded, inside `:is()` it's one alternative. Quoted text
+ * and what's inside brackets or parentheses never end the compound.
+ */
+function attributeBeside(at: Position, componentAttribute: string): Beside | undefined {
+	const text = valueOf(at.node);
+	// The compound's start and end: a boundary outside brackets, parentheses and quotes.
+	let start = 0;
+	let end = text.length;
+	let depth = 0;
+	let nested = false;
+	for (let index = 0; index < text.length; index++) {
+		if (index === at.index) nested = depth > 0;
+		const char = text[index] ?? "";
+		if (char === "\\") index++;
+		else if (char === '"' || char === "'") {
+			for (index++; index < text.length && text[index] !== char; index++) if (text[index] === "\\") index++;
+		} else if (char === "[" || char === "(") depth++;
+		else if (char === "]" || char === ")") depth = Math.max(0, depth - 1);
+		else if (depth === 0 && /[\s>+~,]/.test(char)) {
+			if (index < at.index) start = index + 1;
+			else if (index >= at.endIndex) {
+				end = index;
+				break;
+			}
+		}
+	}
+	// Each attribute selector at the compound's own level, read whole.
+	const compound = text.slice(start, end);
+	const pattern = new RegExp(
+		`^\\[\\s*${escaped(componentAttribute)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s\\]"']+))\\s*(?:[is]\\s*)?\\]`,
+		"i",
+	);
+	let parentheses = 0;
+	for (let index = 0; index < compound.length; index++) {
+		const char = compound[index];
+		if (char === "\\") index++;
+		else if (char === '"' || char === "'") {
+			for (index++; index < compound.length && compound[index] !== char; index++)
+				if (compound[index] === "\\") index++;
+		} else if (char === "(") parentheses++;
+		else if (char === ")") parentheses = Math.max(0, parentheses - 1);
+		else if (char === "[" && parentheses === 0) {
+			const match = pattern.exec(compound.slice(index));
+			const value = match?.[1] ?? match?.[2] ?? match?.[3];
+			if (value !== undefined) return { value, nested };
+		}
+	}
+	return undefined;
+}
 
 /**
  * Every place a selector names a part outside its component's scope, or inside `:has()` on the root. A part selected

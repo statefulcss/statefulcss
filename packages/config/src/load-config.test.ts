@@ -554,7 +554,7 @@ describe("loadConfig", () => {
 
 			it("lists the settings when nothing is close", async () => {
 				expect(await messageFor("statefulcss.config.json", '{ "colors": {} }')).toMatchInlineSnapshot(
-					`"Unknown setting "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, partAttribute, slotAttribute, themeFiles, baseTheme, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
+					`"Unknown setting "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, componentRoot, partAttribute, slotAttribute, themeFiles, baseTheme, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
 				);
 			});
 
@@ -562,7 +562,7 @@ describe("loadConfig", () => {
 				expect(
 					await messageFor("statefulcss.config.json", '{ "layer": [], "colors": {}, "strict": true }'),
 				).toMatchInlineSnapshot(
-					`"Unknown settings "layer" (did you mean "layers"?) and "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, partAttribute, slotAttribute, themeFiles, baseTheme, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
+					`"Unknown settings "layer" (did you mean "layers"?) and "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, componentRoot, partAttribute, slotAttribute, themeFiles, baseTheme, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
 				);
 			});
 
@@ -878,6 +878,7 @@ describe("loadConfig", () => {
 				for (const [key, value] of Object.entries({
 					themeAttribute: 1,
 					componentAttribute: "Data-root",
+					componentRoot: "classes",
 					partAttribute: "2part",
 					slotAttribute: "data_slot",
 					themeFiles: "src/themes/**",
@@ -895,6 +896,7 @@ describe("loadConfig", () => {
 					[
 					  ""themeAttribute" in <root>/statefulcss.config.json must be an attribute name, like "data-theme". It's 1.",
 					  ""componentAttribute" in <root>/statefulcss.config.json must be an attribute name, like "data-component". It's "Data-root".",
+					  ""componentRoot" in <root>/statefulcss.config.json must be "attribute" or "class", like "class". It's "classes".",
 					  ""partAttribute" in <root>/statefulcss.config.json must be an attribute name, like "data-part". It's "2part".",
 					  ""slotAttribute" in <root>/statefulcss.config.json must be an attribute name, like "data-slot". It's "data_slot".",
 					  ""themeFiles" in <root>/statefulcss.config.json must be a list of globs, like ["src/styles/themes/**"]. It's "src/themes/**".",

@@ -272,7 +272,7 @@ describe(ruleName, () => {
 
 	it("says it for code with no file, and for an empty file", async () => {
 		const config = configWith({ "statefulcss/bind-through-state-variables": null });
-		const { results } = await stylelint.lint({ code: ".page { color: red; }", config });
+		const { results } = await stylelint.lint({ code: "p { color: red; }", config });
 		expect(results[0]?.warnings.map((warning) => [warning.rule, warning.line, warning.column])).toEqual([
 			[ruleName, 1, 1],
 		]);

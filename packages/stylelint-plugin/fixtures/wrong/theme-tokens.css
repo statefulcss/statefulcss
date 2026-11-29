@@ -4,7 +4,7 @@
  * Card
  * @component card
  */
-.card {
+[data-component="card"] {
 	--t-radius-card: 8px;
 	border-radius: var(--t-radius-card);
 }

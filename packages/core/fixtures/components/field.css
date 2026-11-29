@@ -1,6 +1,6 @@
 /* From the methodology's "States that live on a part": a Field whose invalid and disabled states sit on its input. */
 
-.field {
+[data-component="field"] {
 	--p-label-color: var(--t-color-foreground-base);
 	--s-opacity: 1;
 	--q-field-blocked: false;
@@ -33,7 +33,7 @@
 	}
 }
 
-@scope (.field) to ([data-component]) {
+@scope ([data-component="field"]) to ([data-component]) {
 	[data-part="label"] {
 		color: var(--p-label-color);
 	}

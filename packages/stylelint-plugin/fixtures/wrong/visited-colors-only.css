@@ -4,9 +4,13 @@
  * Link
  * @component link
  */
-.link {
+[data-component="link"] {
 	--s-color: var(--t-color-link);
 	color: var(--s-color);
+
+	&[data-tone="muted"] {
+		--s-color: var(--t-color-text-muted);
+	}
 
 	&:visited {
 		text-decoration-line: none;

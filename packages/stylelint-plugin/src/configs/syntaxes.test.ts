@@ -8,6 +8,9 @@ import { dedent, temporaryProject } from "../testing/test-rule.js";
 import compatible from "./compatible.js";
 import recommended from "./recommended.js";
 
+/** The cases write class roots, so their project chooses them. */
+const classRoots = { componentRoot: "class" } as const;
+
 /** The setup the package README gives for Sass and Vue: `recommended`, and a parser for each by file name. */
 const setup: stylelint.Config = {
 	extends: [recommended],
@@ -168,7 +171,7 @@ const sassModule = `
 `;
 
 describe("recommended in Sass, Vue and CSS Modules", () => {
-	const project = temporaryProject();
+	const project = temporaryProject(classRoots);
 
 	it("passes correct files, with the parsers the README gives", async () => {
 		expect(
@@ -405,7 +408,7 @@ const card = (style: string, limit: string, content: string, slot: string) => `
 `;
 
 describe("recommended in Astro and Svelte components", () => {
-	const project = temporaryProject();
+	const project = temporaryProject(classRoots);
 
 	it("passes the @scope limit each kind of <style> ships as the component attribute", async () => {
 		const global = ":global([data-component])";
@@ -437,7 +440,7 @@ describe("recommended in Astro and Svelte components", () => {
 			await lintFiles(
 				project(),
 				{
-					"src/scoped.astro": card("<style>", "[data-component]", "p", '[data-slot="action"]'),
+					"src/scoped.astro": card("<style>", "[data-component]", "p", ':global([data-slot="action"])'),
 					"src/global.astro": card("<style is:global>", global, "p", '[data-slot="action"]'),
 					"src/card.svelte": card("<style>", global, "p", '[data-slot="action"]'),
 					"src/card.vue": `<template><div></div></template>\n${card("<style scoped>", global, ":deep(p)", '[data-slot="action"]')}`,
@@ -449,6 +452,75 @@ describe("recommended in Astro and Svelte components", () => {
 			[path.join("src", "global.astro")]: ["8: statefulcss/parts-in-scope"],
 			[path.join("src", "card.svelte")]: ["8: statefulcss/parts-in-scope"],
 			[path.join("src", "card.vue")]: ["10: statefulcss/parts-in-scope"],
+		});
+	});
+	it("counts a slot placed through :global() or :slotted() as reading the part variable the root feeds it", async () => {
+		const code = `
+			<div data-component="card"></div>
+			<style>
+				.card {
+					--p-action-justify-self: start;
+					& > :global([data-slot="action"]) { justify-self: var(--p-action-justify-self); }
+					&[data-align="end"] { --p-action-justify-self: end; }
+				}
+				@scope (.card) to (:global([data-component])) {
+					[data-part="footer"] { display: grid; }
+				}
+			</style>
+		`;
+		// Svelte leaves the limit as written, so it's the plain one there.
+		const svelte = code.replace(":global([data-component])", "[data-component]");
+		const vue = `<template><div></div></template>\n${svelte
+			.replace("<style>", "<style scoped>")
+			.replace(':global([data-slot="action"])', ':slotted([data-slot="action"])')}`;
+		expect(
+			await lintFiles(
+				project(),
+				{ "src/card.astro": code, "src/card.svelte": svelte, "src/card.vue": vue },
+				components,
+			),
+		).toEqual({
+			[path.join("src", "card.astro")]: [],
+			[path.join("src", "card.svelte")]: [],
+			[path.join("src", "card.vue")]: [],
+		});
+	});
+
+	it("still warns when only a rule inside the scope reads the slot's variable", async () => {
+		const code = `
+			<div data-component="card"></div>
+			<style>
+				.card {
+					--p-action-justify-self: start;
+					&[data-align="end"] { --p-action-justify-self: end; }
+				}
+				@scope (.card) to (:global([data-component])) {
+					[data-part="footer"] { display: grid; }
+					:scope > :global([data-slot="action"]) { justify-self: var(--p-action-justify-self); }
+				}
+			</style>
+		`;
+		expect(await lintFiles(project(), { "src/card.astro": code }, components)).toEqual({
+			[path.join("src", "card.astro")]: ["4: statefulcss/no-undeclared-state-variables"],
+		});
+	});
+
+	it("warns about a slot placed without :global() in an Astro scoped <style> only", async () => {
+		const global = ":global([data-component])";
+		expect(
+			await lintFiles(
+				project(),
+				{
+					"src/scoped.astro": card("<style>", global, ":global(p)", '[data-slot="action"]'),
+					"src/valueless.astro": card("<style>", global, ":global(p)", "[data-slot]"),
+					"src/global.astro": card("<style is:global>", "[data-component]", "p", '[data-slot="action"]'),
+				},
+				components,
+			),
+		).toEqual({
+			[path.join("src", "scoped.astro")]: ["6: statefulcss/parts-in-scope"],
+			[path.join("src", "valueless.astro")]: ["6: statefulcss/parts-in-scope"],
+			[path.join("src", "global.astro")]: [],
 		});
 	});
 });

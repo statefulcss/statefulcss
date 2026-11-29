@@ -4,7 +4,7 @@
  * Card
  * @component card
  */
-.card {
+[data-component="card"] {
 	/* The Card's own state variable */
 	--s-background-color: var(--t-color-surface);
 	background-color: var(--s-background-color);
@@ -29,7 +29,7 @@
 }
 
 /* Rule 3: the parts and the content, stopping at any component inside */
-@scope (.card) to ([data-component]) {
+@scope ([data-component="card"]) to ([data-component]) {
 	[data-part="title"] {
 		font-weight: 600; /* static: stays on the part */
 		color: var(--p-title-color); /* changed by the Card: declared on the Card */

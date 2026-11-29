@@ -433,6 +433,19 @@ export function components(
 	// A component nothing styled yet still has its root
 	const roots = componentKeys.map((_, id) => rootOf(id, true));
 
+	// Every place a rule outside the component's scope names its root, once per written place
+	const rootBlocks = componentKeys.map((): Identity[] => []);
+	for (const { rule, selectors } of rules) {
+		for (const { read, owner } of selectors) {
+			if (read.scoped || owner.kind !== "component") continue;
+			const component = componentOf(rule.sheet, owner.identity);
+			const list = component === undefined ? undefined : rootBlocks[component];
+			const { at } = owner.identity;
+			if (!list || list.some((one) => one.at.node === at.node && one.at.index === at.index)) continue;
+			list.push(owner.identity);
+		}
+	}
+
 	// The first rule that styles each component's root, outside any scope
 	const firstRootRule = new Map<Id, number>();
 	for (const { rule, selectors } of rules) {
@@ -484,6 +497,7 @@ export function components(
 				docComment: merged.docComments[0],
 				root,
 				hasRootBlock: firstRootRule.has(id),
+				rootBlocks: rootBlocks[id] ?? [],
 				scopes: scopes.filter((scope) => scope.component === id).map((scope) => scope.id),
 				elements: elements.flatMap((element, index) =>
 					"component" in element && element.component === id ? [index] : [],

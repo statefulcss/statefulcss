@@ -1,65 +1,65 @@
 // Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
 
 exports[`whole components > button.css reads the same in every syntax 1`] = `
-"component button (.button; name from its tag)
-  scope (.button) to ([data-component])
+"component button (attribute "button"; name from its tag)
+  scope ([data-component="button"]) to ([data-component])
   doc comment "Button"
 
-root .button
-  #0 own: .button
-  #2 variant: .button[data-intent="danger"]
-  #3 variant: .button[data-size="small"]
-  #4 state interaction, guarded: .button:where(:not(:disabled, [aria-disabled="true"], [data-loading], [inert])):hover
-  #5 state blocking: .button:disabled
-  #6 state blocking: .button[aria-disabled="true"]
-  #7 state blocking: .button[data-loading]
-  --_background-color: private, changing, read by .button
-  --_background-color-hover: private, changing, read by .button
-  --s-background-color: state, changing, read by .button
-  --s-opacity: state, changing, read by .button
-  --p-icon-inline-size: part, changing, for .button [data-part="icon"], read by .button [data-part="icon"]
+root [data-component="button"]
+  #0 own: [data-component="button"]
+  #2 variant: [data-component="button"][data-intent="danger"]
+  #3 variant: [data-component="button"][data-size="small"]
+  #4 state interaction, guarded: [data-component="button"]:where(:not(:disabled, [aria-disabled="true"], [data-loading], [inert])):hover
+  #5 state blocking: [data-component="button"]:disabled
+  #6 state blocking: [data-component="button"][aria-disabled="true"]
+  #7 state blocking: [data-component="button"][data-loading]
+  --_background-color: private, changing, read by [data-component="button"]
+  --_background-color-hover: private, changing, read by [data-component="button"]
+  --s-background-color: state, changing, read by [data-component="button"]
+  --s-opacity: state, changing, read by [data-component="button"]
+  --p-icon-inline-size: part, changing, for [data-component="button"] [data-part="icon"], read by [data-component="button"] [data-part="icon"]
 
-slot .button [data-slot="badge"]
-  #1 own, reached from the root block: .button > [data-slot="badge"]
+slot [data-component="button"] [data-slot="badge"]
+  #1 own, reached from the root block: [data-component="button"] > [data-slot="badge"]
 
-part .button [data-part="icon"]
-  #8 own: .button [data-part="icon"]
+part [data-component="button"] [data-part="icon"]
+  #8 own: [data-component="button"] [data-part="icon"]
 
-guard on .button: :disabled, [aria-disabled="true"], [data-loading], [inert]; around #4
+guard on [data-component="button"]: :disabled, [aria-disabled="true"], [data-loading], [inert]; around #4
 
 part icon named in #8: scope"
 `;
 
 exports[`whole components > card.css reads the same in every syntax 1`] = `
-"component card (.card; name from its tag)
-  scope (.card) to ([data-component])
+"component card (attribute "card"; name from its tag)
+  scope ([data-component="card"]) to ([data-component])
   doc comment "Card"
 
-root .card
-  #0 own: .card
-  #2 variant: .card[data-tone="muted"]
-  #3 state interaction, guarded: .card:where(:not(:disabled, [aria-disabled="true"], [data-loading], [inert])):hover
-  --s-background-color: state, changing, read by .card
-  --p-title-color: part, changing, for .card [data-part="title"], read by .card [data-part="title"]
+root [data-component="card"]
+  #0 own: [data-component="card"]
+  #2 variant: [data-component="card"][data-tone="muted"]
+  #3 state interaction, guarded: [data-component="card"]:where(:not(:disabled, [aria-disabled="true"], [data-loading], [inert])):hover
+  --s-background-color: state, changing, read by [data-component="card"]
+  --p-title-color: part, changing, for [data-component="card"] [data-part="title"], read by [data-component="card"] [data-part="title"]
 
-part .card [data-part="footer"]
-  #5 own: .card [data-part="footer"]
+part [data-component="card"] [data-part="footer"]
+  #5 own: [data-component="card"] [data-part="footer"]
 
-slot .card [data-slot="action"]
-  #1 own, reached from the root block: .card > [data-part="footer"] > [data-slot="action"]
+slot [data-component="card"] [data-slot="action"]
+  #1 own, reached from the root block: [data-component="card"] > [data-part="footer"] > [data-slot="action"]
 
-part .card [data-part="title"]
-  #4 own: .card [data-part="title"]
+part [data-component="card"] [data-part="title"]
+  #4 own: [data-component="card"] [data-part="title"]
 
-part .card [data-part="body"]
+part [data-component="card"] [data-part="body"]
 
-content .card [data-part="body"] p
-  #6 own: .card [data-part="body"] p
+content [data-component="card"] [data-part="body"] p
+  #6 own: [data-component="card"] [data-part="body"] p
 
-content .card [data-part="body"] a
-  #7 own: .card [data-part="body"] a
+content [data-component="card"] [data-part="body"] a
+  #7 own: [data-component="card"] [data-part="body"] a
 
-guard on .card: :disabled, [aria-disabled="true"], [data-loading], [inert]; around #3
+guard on [data-component="card"]: :disabled, [aria-disabled="true"], [data-loading], [inert]; around #3
 
 part footer named in #1: placement-path
 part title named in #4: scope
@@ -69,24 +69,24 @@ part body named in #7: scope"
 `;
 
 exports[`whole components > field.css reads the same in every syntax 1`] = `
-"component field (.field; name from its class)
-  scope (.field) to ([data-component])
+"component field (attribute "field"; name from its attribute)
+  scope ([data-component="field"]) to ([data-component])
 
-root .field
-  #0 own: .field
-  #1 state interaction, guarded: .field:where(:not(:disabled, [aria-disabled="true"], [data-loading], [inert], :has(:where([data-part="input"]):disabled))):hover
-  #2 state semantic: .field:has(:where([data-part="input"])[aria-invalid="true"])
-  #3 state blocking: .field:has(:where([data-part="input"]):disabled)
-  --p-label-color: part, changing, for .field [data-part="label"], read by .field [data-part="label"]
-  --s-opacity: state, changing, read by .field
+root [data-component="field"]
+  #0 own: [data-component="field"]
+  #1 state interaction, guarded: [data-component="field"]:where(:not(:disabled, [aria-disabled="true"], [data-loading], [inert], :has(:where([data-part="input"]):disabled))):hover
+  #2 state semantic: [data-component="field"]:has(:where([data-part="input"])[aria-invalid="true"])
+  #3 state blocking: [data-component="field"]:has(:where([data-part="input"]):disabled)
+  --p-label-color: part, changing, for [data-component="field"] [data-part="label"], read by [data-component="field"] [data-part="label"]
+  --s-opacity: state, changing, read by [data-component="field"]
   --q-field-blocked: query, changing
 
-part .field [data-part="input"]
+part [data-component="field"] [data-part="input"]
 
-part .field [data-part="label"]
-  #4 own: .field [data-part="label"]
+part [data-component="field"] [data-part="label"]
+  #4 own: [data-component="field"] [data-part="label"]
 
-guard on .field: :disabled, [aria-disabled="true"], [data-loading], [inert] and 1 state through :has(); around #1
+guard on [data-component="field"]: :disabled, [aria-disabled="true"], [data-loading], [inert] and 1 state through :has(); around #1
 
 part input named in #1: has
 part input named in #2: has
@@ -95,27 +95,27 @@ part label named in #4: scope"
 `;
 
 exports[`whole components > tabs.css reads the same in every syntax 1`] = `
-"component tabs (.tabs; name from its tag)
-  scope (.tabs) to ([data-component])
+"component tabs (attribute "tabs"; name from its tag)
+  scope ([data-component="tabs"]) to ([data-component])
   doc comment "Tabs"
 
-root .tabs
-  #0 own: .tabs
-  #1 state blocking: .tabs[aria-disabled="true"]
-  --q-tabs-blocked: query, changing, read by .tabs [data-part="tab"]
-  --p-tab-color: part, changing, for .tabs [data-part="tab"], read by .tabs [data-part="tab"]
+root [data-component="tabs"]
+  #0 own: [data-component="tabs"]
+  #1 state blocking: [data-component="tabs"][aria-disabled="true"]
+  --q-tabs-blocked: query, changing, read by [data-component="tabs"] [data-part="tab"]
+  --p-tab-color: part, changing, for [data-component="tabs"] [data-part="tab"], read by [data-component="tabs"] [data-part="tab"]
 
-part .tabs [data-part="tab"]
-  #2 own: .tabs [data-part="tab"]
-  #3 state context interaction, guarded: .tabs [data-part="tab"]:where(:not(:disabled, [aria-disabled="true"], [data-loading], [inert])):hover  [@container style(--q-tabs-blocked: false)]
-  #4 state semantic: .tabs [data-part="tab"][aria-selected="true"]
-  --s-color: state, changing, read by .tabs [data-part="tab"]
-  --p-after-block-size: part, changing, for .tabs [data-part="tab"]::after, read by .tabs [data-part="tab"]::after
+part [data-component="tabs"] [data-part="tab"]
+  #2 own: [data-component="tabs"] [data-part="tab"]
+  #3 state context interaction, guarded: [data-component="tabs"] [data-part="tab"]:where(:not(:disabled, [aria-disabled="true"], [data-loading], [inert])):hover  [@container style(--q-tabs-blocked: false)]
+  #4 state semantic: [data-component="tabs"] [data-part="tab"][aria-selected="true"]
+  --s-color: state, changing, read by [data-component="tabs"] [data-part="tab"]
+  --p-after-block-size: part, changing, for [data-component="tabs"] [data-part="tab"]::after, read by [data-component="tabs"] [data-part="tab"]::after
 
-pseudo-element .tabs [data-part="tab"]::after
-  #5 own: .tabs [data-part="tab"]::after
+pseudo-element [data-component="tabs"] [data-part="tab"]::after
+  #5 own: [data-component="tabs"] [data-part="tab"]::after
 
-guard on .tabs [data-part="tab"]: :disabled, [aria-disabled="true"], [data-loading], [inert]; around #3
+guard on [data-component="tabs"] [data-part="tab"]: :disabled, [aria-disabled="true"], [data-loading], [inert]; around #3
 
 part tab named in #2 #3 #4 #5: scope"
 `;

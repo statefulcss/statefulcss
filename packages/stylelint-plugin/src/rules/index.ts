@@ -1,6 +1,7 @@
 import bindOnce from "./bind-once/index.js";
 import bindThroughStateVariables from "./bind-through-state-variables/index.js";
 import blockingStatesWin from "./blocking-states-win/index.js";
+import componentVariablesReadOnly from "./component-variables-read-only/index.js";
 import configCheck from "./config-check/index.js";
 import noAbbreviations from "./no-abbreviations/index.js";
 import noUndeclaredStateVariables from "./no-undeclared-state-variables/index.js";
@@ -24,6 +25,7 @@ export const rules: readonly RuleDefinition[] = [
 	partsInScope,
 	partVariables,
 	stateVariableNames,
+	componentVariablesReadOnly,
 	noAbbreviations,
 ];
 

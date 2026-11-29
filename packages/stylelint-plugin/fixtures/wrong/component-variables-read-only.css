@@ -1,0 +1,10 @@
+/* Fails statefulcss/component-variables-read-only: the Button sets its own border radius, so a dialog's customization never shows. */
+
+/**
+ * Button
+ * @component button
+ */
+[data-component="button"] {
+	--c-button-border-radius: var(--t-radius-medium);
+	border-radius: var(--c-button-border-radius);
+}

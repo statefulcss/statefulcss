@@ -17,20 +17,29 @@ export interface SidebarLink {
 }
 
 export const sidebar: SidebarGroup[] = [
-	{ pages: ["introduction", "css-refresher", "quickstart"] },
+	{ label: "Get Started", pages: ["introduction", "thinking-in-states", "css-refresher"] },
 	{
 		label: "Principles",
-		pages: ["markup-defines-state", "bind-properties-once", "mutate-variables"],
+		pages: ["markup-defines-state", "bind-properties-once", "style-what-you-own"],
 	},
 	{
-		label: "Writing Components",
-		pages: ["variables", "component-structure", "state-selectors", "composition"],
+		label: "Building Components",
+		pages: ["anatomy", "states-and-variants", "variables"],
 	},
-	{ label: "Tokens and Theming", pages: ["token-system", "theming"] },
-	{ label: "Guides", pages: ["project-setup", "scoping", "adopting"] },
+	{
+		label: "Connecting Components",
+		pages: ["slots-and-placement", "customization-hooks", "context-and-queries", "sharing-styles"],
+	},
+	{ label: "Design Systems", pages: ["tokens", "theming", "layouts", "component-apis"] },
+	{ label: "Guides", pages: ["project-setup", "frameworks", "names-and-scoping", "adopting", "tutorial"] },
 	{ label: "Tooling", pages: ["linting", "ai-assistance"] },
 	{
 		label: "Reference",
-		pages: ["conformance", { id: "lint-rules", title: "Lint Rules", href: "/docs/lint-rules/" }, "glossary"],
+		pages: [
+			"conformance",
+			{ id: "lint-rules", title: "Lint Rules", href: "/docs/lint-rules/" },
+			"glossary",
+			"faq",
+		],
 	},
 ];

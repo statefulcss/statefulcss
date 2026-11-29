@@ -1,5 +1,6 @@
 // `component-variables-read-only`: a component never writes its own component variables (`--c-{name}-*`), on its
-// root or anything in its scope. Writing another component's is how the outside customizes it.
+// root or anything in its scope, where it also reads them. Writing another component's is how the outside customizes
+// it.
 import type { Element, Model } from "@statefulcss/core";
 
 import { ownershipOf } from "../ownership.js";
@@ -32,6 +33,15 @@ export default defineRule<Record<never, never>, Key>({
 			// `--c-card-header-gap` in a file that also styles a Card Header is the Card Header's.
 			const owner = longestName(variable.name, names);
 			if (owner !== component.name) continue;
+			// A write the component never reads may be for a nested component whose name starts the same way, styled
+			// in another file (`--c-card-header-gap` on a Card). Only a component that reads its own variable loses the
+			// outside value when it writes it.
+			const readsIt = model.reads.some(
+				(read) =>
+					read.name === variable.name &&
+					ownership.component(model.elements[read.element])?.id === component.id,
+			);
+			if (!readsIt) continue;
 			for (const id of variable.writes) {
 				const declaration = model.declarations[id];
 				if (!declaration || seen.has(declaration.written)) continue;

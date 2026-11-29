@@ -1154,6 +1154,14 @@ testRule(partsInScope, {
 			code: `:root.dark { color-scheme: dark; }`,
 		},
 		{
+			description: "a class beside the attribute that's a condition, not the component's name",
+			code: `[data-component="card"] { display: none; } [data-component="card"].is-open { display: grid; }`,
+		},
+		{
+			description: "the attribute's spelling inside another attribute's quoted value",
+			code: `.hint[data-example="[data-component=hint]"] { color: red; }`,
+		},
+		{
 			description: "a lone class with plain declarations, which may be a utility imported into its layer",
 			code: `
 				.visually-hidden { position: absolute; clip-path: inset(50%); }
@@ -1329,6 +1337,10 @@ testRule(partsInScope, {
 			`,
 		},
 		{
+			description: "a child class the file styles with no sign it's a component",
+			code: `.story { & > .hint { margin: 0; } } .hint { font-style: italic; }`,
+		},
+		{
 			description: "a component selecting its own class in a variant",
 			code: `.docs { display: grid; &.docs-wide { gap: 0; } }`,
 		},
@@ -1338,6 +1350,7 @@ testRule(partsInScope, {
 			description: "another component's root selected by its class",
 			code: `
 				.docs { display: grid; & > .sidebar { grid-area: sidebar; } }
+				/** @component sidebar */
 				.sidebar { display: block; }
 			`,
 			warnings: [
@@ -1347,6 +1360,31 @@ testRule(partsInScope, {
 					column: 28,
 					endLine: 1,
 					endColumn: 36,
+					severity: "warning",
+				},
+			],
+		},
+		{
+			description: "the advice keeps the parts on the path, replacing only the class",
+			code: `
+				.layout { & > [data-part="footer"] > .pager { margin: 0; } }
+				/** @component pager */
+				.pager { display: block; }
+			`,
+			warnings: [
+				{
+					message: `Unexpected part "footer" outside its component's scope. Move it into "@scope (.layout) to ([data-component])".`,
+					line: 1,
+					column: 15,
+					endLine: 1,
+					endColumn: 35,
+				},
+				{
+					message: `Unexpected ".pager" selected from a root block: it's the root of the component "pager". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="pager" and write "& > [data-part="footer"] > [data-slot="pager"]".`,
+					line: 1,
+					column: 38,
+					endLine: 1,
+					endColumn: 44,
 					severity: "warning",
 				},
 			],

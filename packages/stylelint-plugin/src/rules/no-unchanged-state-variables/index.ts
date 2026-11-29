@@ -28,7 +28,7 @@ export default defineRule<Record<never, never>, Key>({
 			const writes = variable.writes.flatMap((id) => model.declarations[id] ?? []);
 			// Taken with `inherit`, it's `no-undeclared-state-variables`' error; with no default, it changes somewhere.
 			if (variable.default === undefined || writes.some((write) => write.inherits)) continue;
-			if (mayChangeUnseen(model, variable)) continue;
+			if (mayChangeUnseen(model, variable) || changedUnderSupports(model, variable, new Set())) continue;
 			const declaration = model.declarations[variable.default];
 			if (!declaration) continue;
 			const written = model.declarations[declaration.written] ?? declaration;
@@ -47,6 +47,27 @@ export default defineRule<Record<never, never>, Key>({
 		}));
 	},
 });
+
+/**
+ * Whether a feature query changes it: a second write under `@supports`, or a value that reads a variable a variant,
+ * state, query or feature query changes. Core counts a write under `@supports` as another default, but the value
+ * still differs where the feature is supported.
+ */
+function changedUnderSupports(model: Model, variable: Variable, seen: Set<number>): boolean {
+	seen.add(variable.id);
+	const writes = variable.writes.flatMap((id) => model.declarations[id] ?? []);
+	if (writes.length > 1 && writes.some((write) => model.blocks[write.block]?.kind === "supports"))
+		return true;
+	return writes.some((write) =>
+		write.reads.some((id) => {
+			const source = model.reads[id]?.source;
+			const read = source === undefined ? undefined : model.variables[source];
+			return (
+				read !== undefined && !seen.has(read.id) && (read.changing || changedUnderSupports(model, read, seen))
+			);
+		}),
+	);
+}
 
 /**
  * Whether something core can't read may change the variable: an unknown in any of the element's rules, a write in a

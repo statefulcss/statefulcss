@@ -119,14 +119,10 @@ function checkRootForms(model: Model, settings: Settings, report: Report): void 
 	for (const component of model.components) {
 		// A lone class block may be a utility that an `@import … layer(utilities)` puts in its layer, which its own
 		// file can't show. A class root is reported only once the file shows it's a component.
-		const marked = component.rootBlocks.some(
-			(identity) => identity.kind === "class" && besideAttribute(identity.at, settings.componentAttribute),
-		);
 		if (
 			component.identity.kind === "class" &&
 			allowed === "attribute" &&
-			!marked &&
-			!showsComponent(model, component)
+			!evident(model, settings, component)
 		)
 			continue;
 		const attribute = `[${settings.componentAttribute}="${component.name}"]`;
@@ -134,15 +130,21 @@ function checkRootForms(model: Model, settings: Settings, report: Report): void 
 		for (const identity of component.rootBlocks) {
 			if (identity.kind === allowed) continue;
 			const root = textAt(identity.at);
-			if (identity.kind === "class")
-				report({
-					message: besideAttribute(identity.at, settings.componentAttribute)
-						? "classBesideAttribute"
-						: "classRoot",
-					args: [root, attribute],
-					at: identity.at,
-				});
-			else if (className) report({ message: "attributeRoot", args: [root, className], at: identity.at });
+			if (identity.kind === "class") {
+				const beside = attributeBeside(identity.at, settings.componentAttribute);
+				// A class beside the attribute that doesn't repeat the component's name is a condition
+				// (`[data-component="card"].is-open`): removing it would change what the rule selects.
+				if (beside !== undefined && !namesComponent(beside, identity.className, component)) continue;
+				report(
+					beside === undefined
+						? { message: "classRoot", args: [root, attribute], at: identity.at }
+						: {
+								message: "classBesideAttribute",
+								args: [root, `[${settings.componentAttribute}="${beside}"]`],
+								at: identity.at,
+							},
+				);
+			} else if (className) report({ message: "attributeRoot", args: [root, className], at: identity.at });
 			else report({ message: "attributeRootUnnamed", args: [root], at: identity.at });
 		}
 	}
@@ -172,6 +174,24 @@ function checkRootForms(model: Model, settings: Settings, report: Report): void 
 }
 
 /**
+ * Whether the file shows a class root is a component: what `showsComponent` looks for, or the component attribute
+ * beside the class with the component's own name.
+ */
+function evident(model: Model, settings: Settings, component: Component): boolean {
+	if (showsComponent(model, component)) return true;
+	return component.rootBlocks.some((identity) => {
+		if (identity.kind !== "class") return false;
+		const beside = attributeBeside(identity.at, settings.componentAttribute);
+		return beside !== undefined && namesComponent(beside, identity.className, component);
+	});
+}
+
+/** Whether an attribute value names the same component as the class beside it: `tabs` beside `.tabs`. */
+function namesComponent(value: string, className: string, component: Component): boolean {
+	return value === component.name || value === className;
+}
+
+/**
  * Whether a component is more than a class with plain declarations: it has a scope, a tag, a part, a slot, or a state,
  * part or private variable on its root.
  */
@@ -196,7 +216,8 @@ function showsComponent(model: Model, component: Component): boolean {
 function checkPlacements(model: Model, settings: Settings, report: Report): void {
 	const classRoots = new Map<string, Component>();
 	for (const component of model.components)
-		if (component.identity.kind === "class") classRoots.set(component.identity.className, component);
+		if (component.identity.kind === "class" && evident(model, settings, component))
+			classRoots.set(component.identity.className, component);
 	const slotPattern = new RegExp(`^\\[\\s*${escaped(settings.slotAttribute)}\\s*(?:[~|^$*]?=|\\])`, "i");
 	for (const block of model.blocks) {
 		if (block.reach !== "descendant" || !owned(model, block)) continue;
@@ -214,9 +235,15 @@ function checkPlacements(model: Model, settings: Settings, report: Report): void
 			const className = /^\.([-\w]+)$/.exec(step.text)?.[1];
 			const other = className === undefined ? undefined : classRoots.get(className);
 			if (!other || other.id === owner) return;
+			// The path up to the class, with only the class replaced: `& > [data-part="footer"] > [data-slot="pager"]`.
+			const slot = `[${settings.slotAttribute}="${other.name}"]`;
+			const path = block.path
+				.slice(1, index + 1)
+				.map((one, at) => `${one.combinator === ">" ? " > " : " "}${at === index - 1 ? slot : one.text}`)
+				.join("");
 			report({
 				message: "classPlacement",
-				args: [step.text, other.name, `& > [${settings.slotAttribute}="${other.name}"]`],
+				args: [step.text, other.name, `&${path}`],
 				at: step.at,
 				severity: "warning",
 			});
@@ -234,22 +261,49 @@ function classFor(name: string): string | undefined {
 	return /^-?[_a-zA-Z][-\w]*$/.test(name) ? `.${name}` : undefined;
 }
 
-/** Whether the compound a class is written in also has the component attribute: `[data-component="tabs"].tabs`. */
-function besideAttribute(at: Position, componentAttribute: string): boolean {
+/**
+ * The component attribute's value in the compound a class is written in (`tabs` for `[data-component="tabs"].tabs`),
+ * or undefined. Quoted text and what's inside brackets never end the compound or count as the attribute.
+ */
+function attributeBeside(at: Position, componentAttribute: string): string | undefined {
 	const text = valueOf(at.node);
-	let start = at.index;
-	let end = at.endIndex;
-	const boundary = /[\s>+~,()]/;
-	// Brackets are skipped whole, so a space inside `[data-x="a b"]` doesn't end the compound.
-	while (start > 0 && !boundary.test(text[start - 1] ?? "")) {
-		if (text[start - 1] === "]") start = Math.max(0, text.lastIndexOf("[", start - 1));
-		else start--;
+	// The compound's start and end: a boundary outside brackets, parentheses and quotes.
+	let start = 0;
+	let end = text.length;
+	let depth = 0;
+	for (let index = 0; index < text.length; index++) {
+		const char = text[index] ?? "";
+		if (char === "\\") index++;
+		else if (char === '"' || char === "'") {
+			for (index++; index < text.length && text[index] !== char; index++) if (text[index] === "\\") index++;
+		} else if (char === "[") depth++;
+		else if (char === "]") depth = Math.max(0, depth - 1);
+		else if (depth === 0 && /[\s>+~,()]/.test(char)) {
+			if (index < at.index) start = index + 1;
+			else if (index >= at.endIndex) {
+				end = index;
+				break;
+			}
+		}
 	}
-	while (end < text.length && !boundary.test(text[end] ?? "")) {
-		if (text[end] === "[") end = text.indexOf("]", end) + 1 || text.length;
-		else end++;
+	// Each attribute selector in it, read whole.
+	const compound = text.slice(start, end);
+	const pattern = new RegExp(
+		`^\\[\\s*${escaped(componentAttribute)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s\\]"']+))\\s*(?:[is]\\s*)?\\]`,
+		"i",
+	);
+	for (let index = 0; index < compound.length; index++) {
+		const char = compound[index];
+		if (char === "\\") index++;
+		else if (char === '"' || char === "'") {
+			for (index++; index < compound.length && compound[index] !== char; index++)
+				if (compound[index] === "\\") index++;
+		} else if (char === "[") {
+			const match = pattern.exec(compound.slice(index));
+			if (match) return match[1] ?? match[2] ?? match[3];
+		}
 	}
-	return new RegExp(`\\[\\s*${escaped(componentAttribute)}\\s*=`, "i").test(text.slice(start, end));
+	return undefined;
 }
 
 /**

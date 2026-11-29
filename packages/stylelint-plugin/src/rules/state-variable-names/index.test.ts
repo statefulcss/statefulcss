@@ -6,7 +6,7 @@ const name = (variable: string, property: string, expected: string, noun = "stat
 const slot = (variable: string, property: string, noun = "state variable") =>
 	`Unexpected "${variable}" in a slot of "${property}", which has no such longhand. A ${noun} in a shorthand fills its own longhand's slot, so name it after one of "${property}"'s longhands, or read it alone from its own property.`;
 const inFunction = (variable: string, fn: string, property: string, expected: string) =>
-	`Unexpected "${variable}" inside "${fn}" in "${property}". A state variable holds the property's whole value, so move "${fn}" into the values of "${expected}" and write "${property}: var(${expected})".`;
+	`Unexpected "${variable}" inside "${fn}" in "${property}". A state variable holds the property's whole value, so move the whole value of "${property}" into each value of "${expected}" and write "${property}: var(${expected})".`;
 
 testRule(stateVariableNames, {
 	accept: [

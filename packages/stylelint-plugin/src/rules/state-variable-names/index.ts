@@ -12,7 +12,7 @@ const messages = {
 	slot: (variable: string, property: string, noun: string) =>
 		`Unexpected "${variable}" in a slot of "${property}", which has no such longhand. A ${noun} in a shorthand fills its own longhand's slot, so name it after one of "${property}"'s longhands, or read it alone from its own property.`,
 	inFunction: (variable: string, fn: string, property: string, expected: string, noun: string) =>
-		`Unexpected "${variable}" inside "${fn}" in "${property}". A ${noun} holds the property's whole value, so move "${fn}" into the values of "${expected}" and write "${property}: var(${expected})".`,
+		`Unexpected "${variable}" inside "${fn}" in "${property}". A ${noun} holds the property's whole value, so move the whole value of "${property}" into each value of "${expected}" and write "${property}: var(${expected})".`,
 };
 
 type Key = keyof typeof messages;

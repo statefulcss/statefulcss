@@ -39,6 +39,10 @@ testRule(componentVariablesReadOnly, {
 			`,
 		},
 		{
+			description: "a write the component never reads, which may be for a nested component in another file",
+			code: `[data-component="card"] { --c-card-header-gap: 2rem; }`,
+		},
+		{
 			description: "a global element setting a component's variable",
 			code: `:root { --c-button-border-radius: 0; }`,
 		},
@@ -63,20 +67,20 @@ testRule(componentVariablesReadOnly, {
 		{
 			description: "a variant, and a part in its scope",
 			code: `
-				[data-component="button"] { &[data-size="small"] { --c-button-gap: 0; } }
+				[data-component="button"] { gap: var(--c-button-gap, 0); &[data-size="small"] { --c-button-gap: 0; } }
 				@scope ([data-component="button"]) to ([data-component]) {
 					[data-part="icon"] { --c-button-icon-size: 1em; inline-size: var(--c-button-icon-size); }
 				}
 			`,
 			warnings: [
-				{ message: own("--c-button-gap", "button"), line: 1, column: 52, endLine: 1, endColumn: 66 },
+				{ message: own("--c-button-gap", "button"), line: 1, column: 81, endLine: 1, endColumn: 95 },
 				{ message: own("--c-button-icon-size", "button"), line: 3, column: 23, endLine: 3, endColumn: 43 },
 			],
 		},
 		{
 			description: "one finding for a selector list's declaration",
-			code: `[data-component="tabs"]:hover, [data-component="tabs"]:focus-visible { --c-tabs-gap: 0; }`,
-			warnings: [{ message: own("--c-tabs-gap", "tabs"), line: 1, column: 72, endLine: 1, endColumn: 84 }],
+			code: `[data-component="tabs"] { gap: var(--c-tabs-gap, 1px); } [data-component="tabs"]:hover, [data-component="tabs"]:focus-visible { --c-tabs-gap: 0; }`,
+			warnings: [{ message: own("--c-tabs-gap", "tabs"), line: 1, column: 129, endLine: 1, endColumn: 141 }],
 		},
 	],
 });

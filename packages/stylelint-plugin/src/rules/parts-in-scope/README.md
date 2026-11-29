@@ -7,7 +7,7 @@ Severity: error, and a warning for the two placement checks. Fixable: no.
 ## Checks
 
 - A `[data-part]` selector appears only inside its component's scope.
-- The root block and the scope name the component in the form the `componentRoot` setting chooses: `[data-component="name"]` by default, or a class (`.name`) where the project chooses `"class"`, as CSS Modules needs. A root written in the other form is reported once for each place it's written, with the other form suggested from the component's name: the `@component` tag, else the attribute's value, else the class in kebab-case. A class written beside the attribute (`[data-component="tabs"].tabs`) is reported as the class to remove. The root carries `data-component` in the markup either way, because the scope's limit stops at it.
+- The root block and the scope name the component in the form the `componentRoot` setting chooses: `[data-component="name"]` by default, or a class (`.name`) where the project chooses `"class"`, as CSS Modules needs. A root written in the other form is reported once for each place it's written, with the other form suggested from the component's name: the `@component` tag, else the attribute's value, else the class in kebab-case. A class written beside the attribute with the component's own name (`[data-component="tabs"].tabs`) is reported as the class to remove. A different class there (`[data-component="card"].is-open`) is a condition, so it's left alone. The root carries `data-component` in the markup either way, because the scope's limit stops at it.
 - A part selected with no component is reported too, on its own (`[data-part="title"]`) or from a global element (`main [data-part="title"]`, `@scope (main) { [data-part="title"] { … } }`): it reaches into every component that has a part of that name.
 - A scope with no component (`main { @scope (section) { … } }`) is outside the rule, and so are a utility, `:deep()` and `:global()`.
 - The selector is checked, not the body: a rule that holds only an `@include`, or nothing, is checked like any other.
@@ -29,7 +29,7 @@ Severity: error, and a warning for the two placement checks. Fixable: no.
 - A `[data-part]` attribute on a component root's own compound (`[data-component="tab"][data-part="tab"]`) is reported: an element is a component or a part, never both.
 - **Two warnings about placing other components from the root block:**
   - in an Astro `<style>` (without `is:global` or `is:inline`), a slot written without `:global()`: `& > [data-slot="action"]`. Astro adds the file's scope to it, so a component from another file placed there won't match. It works while both are in the same file, which is why it's a warning. `[data-slot]` with no value counts too;
-  - another component's root selected by its class: `& > .sidebar`, where this file styles `.sidebar` as a component. It stops working when Sidebar moves to its own file (Astro scopes the class) or under CSS Modules (the class is hashed). The slot is the selector that survives both. A class the file doesn't style as a component isn't reported, since one file can't tell what it is.
+  - another component's root selected by its class: `& > .sidebar`, where this file styles `.sidebar` as a component. It stops working when Sidebar moves to its own file (Astro scopes the class) or under CSS Modules (the class is hashed). The slot is the selector that survives both. A class is reported only when the file shows it's a component, by the same signs as a class root (below); a plain class (`.story { & > .hint { … } } .hint { … }`) isn't. The suggested selector keeps the path and replaces only the class: `& > [data-part="footer"] > [data-slot="pager"]`.
 - One finding for each written thing: a selector list under two components (`[data-component="card"], [data-component="button"] { & [data-part="icon"] { … } }`) gets one finding that names both scopes.
 
 ## Why
@@ -92,7 +92,7 @@ Fixed, by hand, with `data-component="pager"` on the root's markup:
 
 With `"componentRoot": "class"`, it's the other way round: the attribute root is reported, and `.pager` is suggested. A class root can't show a missing `data-component`, so the markup still needs it for the scope's limit to work.
 
-A class root is reported only when the file shows it's a component: it has a scope, an `@component` tag, a part, a slot, a state, part or private variable on its root, or `data-component` beside the class. A lone class with plain declarations (`.visually-hidden { … }`) isn't reported: it may be a utility that `@import url("utilities.css") layer(utilities)` puts in its layer, which its own file can't show. A class written directly in `@layer utilities` is never a component.
+A class root is reported only when the file shows it's a component: it has a scope, an `@component` tag, a part, a slot, a state, part or private variable on its root, or `data-component` with its own name beside the class. A lone class with plain declarations (`.visually-hidden { … }`) isn't reported: it may be a utility that `@import url("utilities.css") layer(utilities)` puts in its layer, which its own file can't show. A class written directly in `@layer utilities` is never a component.
 
 ### Placing another component by its class (warning)
 

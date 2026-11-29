@@ -23,6 +23,19 @@ testRule(noUnchangedStateVariables, {
 			`,
 		},
 		{
+			description: "changed under @supports, directly or through a private it reads",
+			code: `
+				[data-component="card"] {
+					--s-gap: 0;
+					--_inset: 0;
+					--s-padding: var(--_inset);
+					gap: var(--s-gap);
+					padding: var(--s-padding);
+					@supports (display: grid) { --s-gap: 1rem; --_inset: 1rem; }
+				}
+			`,
+		},
+		{
 			description: "changed through a private it reads",
 			code: `
 				[data-component="button"] {

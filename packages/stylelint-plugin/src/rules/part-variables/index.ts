@@ -1,6 +1,7 @@
 // `part-variables` (rule 10): a part variable is written only by the owner of the element it names, and read only by
 // that element: a part, its pseudo-elements and the content under it, a slot at the end of the root block's
 // placement path, or an owner's pseudo-element.
+import type { Settings } from "@statefulcss/config";
 import type { Block, Declaration, Id, Model } from "@statefulcss/core";
 
 import { listOf, nameOf } from "../names.js";
@@ -20,6 +21,8 @@ const messages = {
 		`Unexpected "${name}" read on ${reader}, but it's the part variable for ${target}. Read ${instead}, instead.`,
 	unnamedRead: (name: string, reader: string, instead: string) =>
 		`Unexpected "${name}" read on ${reader}, which reads only the part variables named for it. Read ${instead}, instead.`,
+	valuelessRead: (name: string, selector: string, kind: string) =>
+		`Unexpected "${name}" read on "${selector}", a ${kind} with no name. No name says whose part variable it would be, so read it in the rule of each named ${kind}, or give it a plain value.`,
 	contentRead: (name: string, reader: string) =>
 		`Unexpected "${name}" read on ${reader}, which is under no part. Only a part, its pseudo-elements, the content under a part and a slot at the end of the root block's placement path read part variables.`,
 	slotRead: (name: string, reader: string, placement: string) =>
@@ -31,6 +34,15 @@ const messages = {
 };
 
 type Key = keyof typeof messages;
+
+/** Whether a step is `[data-part]` or `[data-slot]` with no value, and which. */
+function valuelessKind(text: string, settings: Settings): "part" | "slot" | undefined {
+	const match = /^\[\s*([-\w]+)\s*\]$/.exec(text.trim());
+	const attribute = match?.[1]?.toLowerCase();
+	if (attribute === settings.partAttribute.toLowerCase()) return "part";
+	if (attribute === settings.slotAttribute.toLowerCase()) return "slot";
+	return undefined;
+}
 
 /**
  * The pseudo-elements a part may write part variables for, whether or not this file styles them: `--p-before-content`
@@ -77,7 +89,8 @@ type Said =
 	  }
 	| { readonly kind: "unnamedRead"; readonly reader: Id; readonly instead: Instead }
 	| { readonly kind: "contentRead" | "slotPseudoRead" | "rootRead"; readonly reader: Id }
-	| { readonly kind: "slotRead"; readonly reader: Id; readonly placement: string };
+	| { readonly kind: "slotRead"; readonly reader: Id; readonly placement: string }
+	| { readonly kind: "valuelessRead"; readonly selector: string; readonly step: "part" | "slot" };
 
 /** What a reader may read instead: its own prefix, and who declares it. */
 interface Instead {
@@ -198,6 +211,23 @@ export default defineRule<Record<never, never>, Key>({
 				continue;
 			}
 			const instead = insteadOf(reader.id);
+			// `[data-part]` and `[data-slot]` with no value are allowed, but can't read a part variable.
+			const valueless = block.path
+				.map((step) => ({ step, kind: valuelessKind(step.text, settings) }))
+				.find((one) => one.kind !== undefined);
+			if (!instead && valueless) {
+				report(
+					declaration,
+					read.name,
+					{
+						kind: "valuelessRead",
+						selector: valueless.step.text,
+						step: valueless.kind ?? "part",
+					},
+					at,
+				);
+				continue;
+			}
 			if (!instead) {
 				report(declaration, read.name, { kind: "contentRead", reader: reader.id }, at);
 				continue;
@@ -287,6 +317,8 @@ export default defineRule<Record<never, never>, Key>({
 						],
 					};
 				}
+				case "valuelessRead":
+					return { message: "valuelessRead", args: [variable, first.selector, first.step] };
 				case "contentRead":
 				case "slotPseudoRead":
 				case "rootRead":

@@ -651,3 +651,52 @@ testRule(partVariables, {
 		},
 	],
 });
+
+// `[data-part]` and `[data-slot]` with no value are allowed; reading a part variable from one isn't.
+const valueless = (name: string, selector: string, kind: string) =>
+	`Unexpected "${name}" read on "${selector}", a ${kind} with no name. No name says whose part variable it would be, so read it in the rule of each named ${kind}, or give it a plain value.`;
+
+testRule(partVariables, {
+	accept: [
+		{
+			description: "a valueless part and slot with plain values",
+			code: `
+				[data-component="card"] { & > [data-slot] { justify-self: end; } }
+				@scope ([data-component="card"]) to ([data-component]) { [data-part] { margin: 0; } }
+			`,
+		},
+	],
+	reject: [
+		{
+			description: "a part variable read from a valueless part and a valueless slot",
+			code: `
+				[data-component="card"] {
+					--p-icon-color: red;
+					--p-action-gap: 0;
+					&[data-tone="muted"] { --p-icon-color: gray; --p-action-gap: 1px; }
+					& > [data-slot] { gap: var(--p-action-gap); }
+				}
+				@scope ([data-component="card"]) to ([data-component]) {
+					[data-part="icon"] { color: var(--p-icon-color); }
+					[data-part] { background-color: var(--p-icon-color); }
+				}
+			`,
+			warnings: [
+				{
+					message: valueless("--p-action-gap", "[data-slot]", "slot"),
+					line: 5,
+					column: 25,
+					endLine: 5,
+					endColumn: 44,
+				},
+				{
+					message: valueless("--p-icon-color", "[data-part]", "part"),
+					line: 9,
+					column: 34,
+					endLine: 9,
+					endColumn: 53,
+				},
+			],
+		},
+	],
+});

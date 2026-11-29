@@ -3,10 +3,10 @@ import { expect, type Page, test } from "@playwright/test";
 const SIDEBAR = '[data-component="docs-sidebar"]';
 const LINKS = `${SIDEBAR} a[href]`;
 
-// Short enough that the sidebar scrolls.
-test.use({ viewport: { width: 1280, height: 420 } });
+// Short enough that the sidebar scrolls, even with only a few pages.
+test.use({ viewport: { width: 1280, height: 300 } });
 
-const START = "/docs/component-structure/";
+const START = "/docs/";
 
 // Whether the current link sits inside the sidebar's visible area, outside both fades.
 function currentLinkIsClear(page: Page): Promise<boolean> {

@@ -10,7 +10,7 @@ Severity: warning. Fixable: no.
 - It holds on every element, a global one included: `html { --s-scroll-padding-block-start: … }`.
 - The message is the same with or without `strict`: in strict mode an unchanging property needs no variable either.
 - A state variable with no default, or taken with `inherit`, is `no-undeclared-state-variables`' error, not this rule's.
-- **Syntax core can't read.** An unknown in any of the element's rules (an `@include`), a write in a block core can't classify (`&.is-open`), or a write whose value core can't read may change it, so the variable isn't reported.
+- **Syntax core can't read.** An unknown in any of the element's rules (an `@include`), a write in a block core can't classify (`&:not(.quiet)`, or `&.is-open` on a class root), or a write whose value core can't read may change it, so the variable isn't reported.
 - Foreign elements (`:deep()`, `:global()`) and utilities are skipped.
 - One finding for each written declaration: a selector list's declaration is reported once, naming each element.
 - There's no `--fix`. Moving the value onto the property removes a variable a later state may need.

@@ -29,7 +29,7 @@ Severity: error, and a warning for the two placement checks. Fixable: no.
 - A `[data-part]` attribute on a component root's own compound (`[data-component="tab"][data-part="tab"]`) is reported: an element is a component or a part, never both.
 - **Two warnings about placing other components from the root block:**
   - in an Astro `<style>` (without `is:global` or `is:inline`), a slot written without `:global()`: `& > [data-slot="action"]`. Astro adds the file's scope to it, so a component from another file placed there won't match. It works while both are in the same file, which is why it's a warning. `[data-slot]` with no value counts too;
-  - another component's root selected by its class: `& > .sidebar`, where this file styles `.sidebar` as a component. It stops working when Sidebar moves to its own file (Astro scopes the class) or under CSS Modules (the class is hashed). The slot is the selector that survives both. A class is reported only when the file shows it's a component, by the same signs as a class root (below); a plain class (`.story { & > .hint { … } } .hint { … }`) isn't. The suggested selector keeps the path and replaces only the class: `& > [data-part="footer"] > [data-slot="pager"]`.
+  - another component's root selected by its class: `& > .sidebar`, where this file styles `.sidebar` as a component. It stops working when Sidebar moves to its own file (Astro scopes the class) or under CSS Modules (the class is hashed). The slot is the selector that survives both. A class is reported only when the file shows it's a component, by the same signs as a class root (below); a plain class (`.story { & > .hint { … } } .hint { … }`) isn't. The suggested selector keeps the path, and the conditions on its parts, and replaces only the class: `& > [data-part="footer"] > [data-slot="pager"]`, with the slot in `:global()` in an Astro `<style>`. A part on that path isn't reported as outside the scope too, since it becomes a placement path once the class is a slot. A path with a descendant step (`& .pager`) gets no selector, only the way to write one: from the root through parts, each with `>`, into the slot.
 - One finding for each written thing: a selector list under two components (`[data-component="card"], [data-component="button"] { & [data-part="icon"] { … } }`) gets one finding that names both scopes.
 
 ## Why
@@ -107,6 +107,7 @@ Reported:
 	}
 }
 
+/** @component sidebar */
 .sidebar {
 	display: block;
 }

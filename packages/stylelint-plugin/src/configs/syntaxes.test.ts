@@ -454,6 +454,38 @@ describe("recommended in Astro and Svelte components", () => {
 			[path.join("src", "card.vue")]: ["10: statefulcss/parts-in-scope"],
 		});
 	});
+	it("counts a slot placed through :global() or :slotted() as reading the part variable the root feeds it", async () => {
+		const code = `
+			<div data-component="card"></div>
+			<style>
+				.card {
+					--p-action-justify-self: start;
+					& > :global([data-slot="action"]) { justify-self: var(--p-action-justify-self); }
+					&[data-align="end"] { --p-action-justify-self: end; }
+				}
+				@scope (.card) to (:global([data-component])) {
+					[data-part="footer"] { display: grid; }
+				}
+			</style>
+		`;
+		// Svelte leaves the limit as written, so it's the plain one there.
+		const svelte = code.replace(":global([data-component])", "[data-component]");
+		const vue = `<template><div></div></template>\n${svelte
+			.replace("<style>", "<style scoped>")
+			.replace(':global([data-slot="action"])', ':slotted([data-slot="action"])')}`;
+		expect(
+			await lintFiles(
+				project(),
+				{ "src/card.astro": code, "src/card.svelte": svelte, "src/card.vue": vue },
+				components,
+			),
+		).toEqual({
+			[path.join("src", "card.astro")]: [],
+			[path.join("src", "card.svelte")]: [],
+			[path.join("src", "card.vue")]: [],
+		});
+	});
+
 	it("warns about a slot placed without :global() in an Astro scoped <style> only", async () => {
 		const global = ":global([data-component])";
 		expect(

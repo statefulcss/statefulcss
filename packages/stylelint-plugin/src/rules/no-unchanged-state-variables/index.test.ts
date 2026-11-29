@@ -62,6 +62,10 @@ testRule(noUnchangedStateVariables, {
 			skip: { css: "@include is SCSS", vue: "@include is SCSS" },
 		},
 		{
+			description: "a write in a block core can't classify, on an attribute root",
+			code: `[data-component="card"] { --s-gap: 0; gap: var(--s-gap); &:not(.quiet) { --s-gap: 1px; } }`,
+		},
+		{
 			description: "a write in a block core can't classify",
 			code: `.card { --s-gap: 0; gap: var(--s-gap); &.is-open { --s-gap: 1px; } }`,
 		},

@@ -1365,7 +1365,7 @@ testRule(partsInScope, {
 			],
 		},
 		{
-			description: "the advice keeps the parts on the path, replacing only the class",
+			description: "the advice keeps the parts on the path, and the part on the way isn't reported again",
 			code: `
 				.layout { & > [data-part="footer"] > .pager { margin: 0; } }
 				/** @component pager */
@@ -1373,19 +1373,67 @@ testRule(partsInScope, {
 			`,
 			warnings: [
 				{
-					message: `Unexpected part "footer" outside its component's scope. Move it into "@scope (.layout) to ([data-component])".`,
-					line: 1,
-					column: 15,
-					endLine: 1,
-					endColumn: 35,
-				},
-				{
 					message: `Unexpected ".pager" selected from a root block: it's the root of the component "pager". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="pager" and write "& > [data-part="footer"] > [data-slot="pager"]".`,
 					line: 1,
 					column: 38,
 					endLine: 1,
 					endColumn: 44,
 					severity: "warning",
+				},
+			],
+		},
+		{
+			description: "the advice keeps a condition on a part along the path",
+			code: `
+				.layout { & > [data-part="footer"]:first-child > .pager { margin: 0; } }
+				/** @component pager */
+				.pager { display: block; }
+			`,
+			warnings: [
+				{
+					message: `Unexpected ".pager" selected from a root block: it's the root of the component "pager". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="pager" and write "& > [data-part="footer"]:first-child > [data-slot="pager"]".`,
+					line: 1,
+					column: 50,
+					endLine: 1,
+					endColumn: 56,
+					severity: "warning",
+				},
+			],
+		},
+		{
+			description: "a descendant step gets the way to a placement path, not a selector",
+			code: `
+				.layout { & .pager { margin: 0; } }
+				/** @component pager */
+				.pager { display: block; }
+			`,
+			warnings: [
+				{
+					message: `Unexpected ".pager" selected from a root block: it's the root of the component "pager". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="pager", and step from the root through parts, each with ">", into "[data-slot="pager"]".`,
+					line: 1,
+					column: 13,
+					endLine: 1,
+					endColumn: 19,
+					severity: "warning",
+				},
+			],
+		},
+	],
+});
+
+// A class beside the attribute is read across pseudo-classes and their brackets.
+testRule(partsInScope, {
+	reject: [
+		{
+			description: "a class root beside the attribute across a pseudo-class",
+			code: `/** @component tabs */ [data-component="tabs"]:not([hidden]).tabs { display: flex; }`,
+			warnings: [
+				{
+					message: `Unexpected class root ".tabs" beside "[data-component="tabs"]". The componentRoot setting is "attribute", so remove ".tabs".`,
+					line: 1,
+					column: 61,
+					endLine: 1,
+					endColumn: 66,
 				},
 			],
 		},

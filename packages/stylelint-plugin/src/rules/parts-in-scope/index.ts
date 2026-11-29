@@ -9,6 +9,8 @@ import { defineRule, type Finding } from "../rule.js";
 const messages = {
 	slotWithoutGlobal: (slot: string, written: string) =>
 		`Unexpected ${slot} without ":global()" in an Astro <style>. Astro adds this file's scope to it, so a component from another file placed there won't match. Write ":global(${written})".`,
+	classPlacementPath: (written: string, name: string, slot: string) =>
+		`Unexpected "${written}" selected from a root block: it's the root of the component "${name}". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="${name}", and step from the root through parts, each with ">", into "${slot}".`,
 	classPlacement: (written: string, name: string, slot: string) =>
 		`Unexpected "${written}" selected from a root block: it's the root of the component "${name}". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="${name}" and write "${slot}".`,
 	classRoot: (root: string, attribute: string) =>
@@ -98,9 +100,10 @@ export default defineRule<Record<never, never>, Key>({
 		};
 
 		checkRootForms(model, settings, report);
-		checkPlacements(model, settings, report);
+		// A part on the way to a class the placement check reports becomes a placement path once the class is a slot.
+		const placed = checkPlacements(model, settings, report);
 		const siblings = checkPlacementPaths(model, report);
-		checkReferences(model, settings, siblings, report);
+		checkReferences(model, settings, [...siblings, ...placed], report);
 		checkScopes(model, settings, report);
 		checkBlocksInScopes(model, report);
 		return findings;
@@ -213,7 +216,8 @@ function showsComponent(model: Model, component: Component): boolean {
  * `:global()`, and another component's root selected by its class. Both are warnings: the CSS works while everything
  * stays in this file.
  */
-function checkPlacements(model: Model, settings: Settings, report: Report): void {
+function checkPlacements(model: Model, settings: Settings, report: Report): Position[] {
+	const placed: Position[] = [];
 	const classRoots = new Map<string, Component>();
 	for (const component of model.components)
 		if (component.identity.kind === "class" && evident(model, settings, component))
@@ -235,20 +239,42 @@ function checkPlacements(model: Model, settings: Settings, report: Report): void
 			const className = /^\.([-\w]+)$/.exec(step.text)?.[1];
 			const other = className === undefined ? undefined : classRoots.get(className);
 			if (!other || other.id === owner) return;
-			// The path up to the class, with only the class replaced: `& > [data-part="footer"] > [data-slot="pager"]`.
-			const slot = `[${settings.slotAttribute}="${other.name}"]`;
-			const path = block.path
-				.slice(1, index + 1)
-				.map((one, at) => `${one.combinator === ">" ? " > " : " "}${at === index - 1 ? slot : one.text}`)
+			// In an Astro scoped `<style>`, the slot is written through `:global()`.
+			const attribute = `[${settings.slotAttribute}="${other.name}"]`;
+			const slot = scoped ? `:global(${attribute})` : attribute;
+			const between = block.path.slice(1, index);
+			// A placement path steps from the root through parts, each with `>`. Otherwise no selector can be
+			// suggested by replacing the class alone.
+			if (step.combinator !== ">" || between.some((one) => one.combinator !== ">" || one.names !== "part")) {
+				report({
+					message: "classPlacementPath",
+					args: [step.text, other.name, slot],
+					at: step.at,
+					severity: "warning",
+				});
+				return;
+			}
+			// The path up to the class, with only the class replaced, and the conditions on its parts kept:
+			// `& > [data-part="footer"]:first-child > [data-slot="pager"]`.
+			const path = between
+				.map((one, at) => {
+					const conditions = block.conditions
+						.filter((condition) => condition.step === at + 1 && condition.on === "path")
+						.map((condition) => condition.text)
+						.join("");
+					return ` > ${one.text}${conditions}`;
+				})
 				.join("");
 			report({
 				message: "classPlacement",
-				args: [step.text, other.name, `&${path}`],
+				args: [step.text, other.name, `&${path} > ${slot}`],
 				at: step.at,
 				severity: "warning",
 			});
+			placed.push(...between.map((one) => one.at));
 		});
 	}
+	return placed;
 }
 
 /** Text to match literally inside a regular expression. */
@@ -276,9 +302,9 @@ function attributeBeside(at: Position, componentAttribute: string): string | und
 		if (char === "\\") index++;
 		else if (char === '"' || char === "'") {
 			for (index++; index < text.length && text[index] !== char; index++) if (text[index] === "\\") index++;
-		} else if (char === "[") depth++;
-		else if (char === "]") depth = Math.max(0, depth - 1);
-		else if (depth === 0 && /[\s>+~,()]/.test(char)) {
+		} else if (char === "[" || char === "(") depth++;
+		else if (char === "]" || char === ")") depth = Math.max(0, depth - 1);
+		else if (depth === 0 && /[\s>+~,]/.test(char)) {
 			if (index < at.index) start = index + 1;
 			else if (index >= at.endIndex) {
 				end = index;

@@ -69,6 +69,18 @@ testRule(stateVariableNames, {
 			`,
 		},
 		{
+			description: "a part's own variable for its pseudo-element",
+			code: `
+				@scope ([data-component="tabs"]) to ([data-component]) {
+					[data-part="tab"] {
+						--p-after-block-size: 0;
+						&[aria-selected="true"] { --p-after-block-size: 2px; }
+						&::after { block-size: var(--p-after-block-size); }
+					}
+				}
+			`,
+		},
+		{
 			description: "a word in a property the shorthand table doesn't list, left alone",
 			code: `[data-component="card"] { --s-shadow-color: black; box-shadow: 0 0 4px var(--s-shadow-color); }`,
 		},
@@ -207,6 +219,27 @@ testRule(stateVariableNames, {
 					column: 74,
 					endLine: 1,
 					endColumn: 86,
+				},
+			],
+		},
+		{
+			description: "a part's own variable for its pseudo-element, named after another property",
+			code: `
+				@scope ([data-component="tabs"]) to ([data-component]) {
+					[data-part="tab"] {
+						--p-after-size: 0;
+						&[aria-selected="true"] { --p-after-size: 2px; }
+						&::after { block-size: var(--p-after-size); }
+					}
+				}
+			`,
+			warnings: [
+				{
+					message: name("--p-after-size", "block-size", "--p-after-block-size", "part variable"),
+					line: 5,
+					column: 26,
+					endLine: 5,
+					endColumn: 45,
 				},
 			],
 		},

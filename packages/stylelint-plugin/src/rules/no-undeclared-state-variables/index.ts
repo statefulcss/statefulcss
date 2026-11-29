@@ -232,7 +232,12 @@ function checkVariable(context: Context, variable: Variable): void {
 		!writes.every((write) => write.inherits);
 	const declaredAt = fallback ?? first;
 	if (!forPart || !declaredAt || !partsInView(context, element, variable)) return;
-	if (readByPart(context, variable) || componentHasUnknown(context, element)) return;
+	if (
+		readByPart(context, variable) ||
+		readThroughEscape(context, variable) ||
+		componentHasUnknown(context, element)
+	)
+		return;
 	report(declaredAt, variable.name, {
 		message: "unread",
 		args: [variable.name, name(variable.element)],
@@ -318,6 +323,23 @@ function readByPart(context: Context, variable: Variable, depth = 0): boolean {
 		if (target && readByPart(context, target, depth + 1)) return true;
 	}
 	return false;
+}
+
+/**
+ * Whether what a framework's escape selects reads the variable in the component's own rules: a slot placed through
+ * `& > :global([data-slot="action"])` or `:slotted()`. Core reads the escaped element as foreign, so it's no part of
+ * the component's, but the root block still feeds it.
+ */
+function readThroughEscape(context: Context, variable: Variable): boolean {
+	const { model, ownership } = context;
+	const component = ownership.component(model.elements[variable.element]);
+	const rootKey = component === undefined ? undefined : model.elements[component.root]?.key;
+	if (rootKey === undefined) return false;
+	return model.reads.some((read) => {
+		if (read.name !== variable.name || model.elements[read.element]?.kind !== "foreign") return false;
+		const root = model.blocks[read.block]?.path[0];
+		return root?.names === "root" && root.text === rootKey;
+	});
 }
 
 /** Foreign and utility elements are no component's: the rules skip them. */

@@ -78,7 +78,9 @@ function propertyPartOf(model: Model, read: Read): Named | undefined {
 		return property === "" ? undefined : { prefix: "--s-", property };
 	}
 	const variable = read.source === undefined ? undefined : model.variables[read.source];
-	const names = (variable?.namedFor ?? []).map((id) => elementName(model, id)).filter((name) => name !== "");
+	const names = (variable?.namedFor ?? [])
+		.map((id) => elementName(model, id, variable?.element))
+		.filter((name) => name !== "");
 	const part = namedFor(read.name, names);
 	if (part === undefined) return undefined;
 	const prefix = `--p-${part}-`;
@@ -86,13 +88,17 @@ function propertyPartOf(model: Model, read: Read): Named | undefined {
 	return read.name.startsWith(prefix) && property !== "" ? { prefix, property } : undefined;
 }
 
-/** How a part variable names an element: `icon`, `tab-after` for a part's `::after`, `after` for the root's own. */
-function elementName(model: Model, id: Id): string {
+/**
+ * How a part variable names an element, as its declaring element writes it: `icon`; `tab-after` for a part's `::after`
+ * declared on the root; `after` for a pseudo-element declared on its own host, the root's or a part's.
+ */
+function elementName(model: Model, id: Id, declaredOn: Id | undefined): string {
 	const element = model.elements[id];
 	if (element?.kind === "part" || element?.kind === "slot") return element.name;
 	if (element?.kind === "pseudo-element") {
 		const host = model.elements[element.host];
-		return host?.kind === "part" || host?.kind === "slot" ? `${host.name}-${element.name}` : element.name;
+		const onPart = host?.kind === "part" || host?.kind === "slot";
+		return onPart && declaredOn !== element.host ? `${host.name}-${element.name}` : element.name;
 	}
 	return "";
 }

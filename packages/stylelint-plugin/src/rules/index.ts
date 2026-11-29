@@ -7,6 +7,7 @@ import noUndeclaredStateVariables from "./no-undeclared-state-variables/index.js
 import partVariables from "./part-variables/index.js";
 import partsInScope from "./parts-in-scope/index.js";
 import type { RuleDefinition } from "./rule.js";
+import stateVariableNames from "./state-variable-names/index.js";
 import themeTokens from "./theme-tokens/index.js";
 import variableRolePrefix from "./variable-role-prefix/index.js";
 import visitedColorsOnly from "./visited-colors-only/index.js";
@@ -22,6 +23,7 @@ export const rules: readonly RuleDefinition[] = [
 	noUndeclaredStateVariables,
 	partsInScope,
 	partVariables,
+	stateVariableNames,
 	noAbbreviations,
 ];
 

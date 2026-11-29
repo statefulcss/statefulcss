@@ -1,0 +1,17 @@
+/* Fails statefulcss/state-variable-names: the Card's padding variable is named after the gap, and its margin is halved at the binding. */
+
+/**
+ * Card
+ * @component card
+ */
+[data-component="card"] {
+	--s-gap: var(--t-space-4);
+	--s-margin-block: var(--t-space-4);
+	padding-inline: var(--s-gap);
+	margin-block: calc(var(--s-margin-block) / 2);
+
+	&[data-size="small"] {
+		--s-gap: var(--t-space-2);
+		--s-margin-block: var(--t-space-2);
+	}
+}

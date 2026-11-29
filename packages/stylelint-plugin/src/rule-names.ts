@@ -11,6 +11,7 @@ export const ruleNames: readonly string[] = [
 	"statefulcss/no-undeclared-state-variables",
 	"statefulcss/parts-in-scope",
 	"statefulcss/part-variables",
+	"statefulcss/state-variable-names",
 	"statefulcss/no-abbreviations",
 	"statefulcss/config-check",
 ];

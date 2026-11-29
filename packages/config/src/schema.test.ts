@@ -10,6 +10,7 @@ describe("defaults", () => {
 		expect(defaults).toEqual({
 			themeAttribute: "data-theme",
 			componentAttribute: "data-component",
+			componentRoot: "attribute",
 			partAttribute: "data-part",
 			slotAttribute: "data-slot",
 			themeFiles: ["**/styles/themes/**"],
@@ -68,13 +69,14 @@ describe("configSchema", () => {
 	it("rejects a value of the wrong type", () => {
 		expect(configSchema.safeParse({ blockingStates: ":disabled" }).success).toBe(false);
 		expect(configSchema.safeParse({ themeFiles: [""] }).success).toBe(false);
+		expect(configSchema.safeParse({ componentRoot: "classes" }).success).toBe(false);
 	});
 
 	it.each(settingKeys)("describes %s, with what it expects and a valid example", (key) => {
 		const setting = configSchema.shape[key as keyof typeof configSchema.shape];
 		const meta = setting.meta();
 		expect(meta?.description).toMatch(/^[^\n]+\.$/);
-		expect(meta?.expected).toMatch(/^(a|an|true) /);
+		expect(meta?.expected).toMatch(/^(a |an |true |")/);
 		expect(meta?.examples).toHaveLength(1);
 		for (const example of meta?.examples as unknown[]) {
 			expect(setting.safeParse(example).success).toBe(true);

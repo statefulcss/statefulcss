@@ -60,6 +60,15 @@ export const configSchema = z
 			"data-component",
 			`The attribute every component's root carries, such as data-component in [data-component="button"]. A component's @scope stops at it.`,
 		),
+		componentRoot: z
+			.enum(["attribute", "class"])
+			.default("attribute")
+			.meta({
+				description:
+					'How a component\'s root block and @scope name it: "attribute" for [data-component="button"], or "class" for .button, as CSS Modules needs. The root carries the component attribute either way.',
+				expected: '"attribute" or "class"',
+				examples: ["class"],
+			}),
 		partAttribute: attributeName(
 			"data-part",
 			`The attribute that marks a component's parts, such as data-part in [data-part="icon"].`,

@@ -49,6 +49,18 @@ exports[`jsonSchema > matches the snapshot 1`] = `
       "pattern": "^[a-z][a-z0-9-]*$",
       "type": "string",
     },
+    "componentRoot": {
+      "default": "attribute",
+      "description": "How a component's root block and @scope name it: "attribute" for [data-component="button"], or "class" for .button, as CSS Modules needs. The root carries the component attribute either way.",
+      "enum": [
+        "attribute",
+        "class",
+      ],
+      "examples": [
+        "class",
+      ],
+      "type": "string",
+    },
     "ignoreLayers": {
       "default": [],
       "description": "Layers that strict mode leaves alone, such as a third-party reset in base.",

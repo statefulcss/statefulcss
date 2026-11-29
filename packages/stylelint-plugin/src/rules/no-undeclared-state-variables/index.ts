@@ -31,6 +31,8 @@ const messages = {
 		`Unexpected "${name}" taken with "inherit". Only a private is taken that way, so remove it: ${element} reads what its owner declares without declaring it.`,
 	inheritUndeclared: (name: string, element: string, owner: string) =>
 		`Unexpected "${name}" taken with "inherit" on ${element} but never declared on ${owner}, so it would come from an outer component. Declare it on ${owner}, or give ${element} its own value.`,
+	unreadState: (name: string, element: string) =>
+		`Unexpected "${name}" declared on ${element} but read by no property there. Bind it to its property on ${element}, or remove it and every write of it.`,
 	unread: (name: string, element: string) =>
 		`Unexpected "${name}" on ${element} that no part reads. If a part was renamed, rename the variable to match.`,
 };
@@ -209,6 +211,19 @@ function checkVariable(context: Context, variable: Variable): void {
 		});
 	}
 
+	// A state variable no property reads, directly or through another variable's value, does nothing.
+	// Without a default, or taken with `inherit`, it's already an error above.
+	if (variable.role === "state" && fallback && !writes.some((write) => write.inherits)) {
+		const stateAt = fallback;
+		if (!readByProperty(context, variable, new Set()) && !mayReadUnseen(context, variable.element))
+			report(stateAt, variable.name, {
+				message: "unreadState",
+				args: [variable.name, name(variable.element)],
+				at: { node: stateAt.node, part: "property" },
+				severity: "warning",
+			});
+	}
+
 	// Renaming a part: a variable named for a part that no part reads. One whose every write is `inherit` only passes
 	// its supplier's value on, and what reads it counts for the supplier, so it's never the stale name.
 	const forPart =
@@ -224,6 +239,39 @@ function checkVariable(context: Context, variable: Variable): void {
 		at: { node: declaredAt.node, part: "property" },
 		severity: "warning",
 	});
+}
+
+/**
+ * Whether a property reads the variable: a read that reaches it in a property's value or a style query, or in the
+ * value of another variable that a property reads in turn (`--s-color: contrast-color(var(--s-background-color))`).
+ * A read on another element that reaches it, or an element taking it with `inherit`, counts too: each is its own
+ * error.
+ */
+function readByProperty(context: Context, variable: Variable, seen: Set<Id>): boolean {
+	const { model, ownership } = context;
+	seen.add(variable.id);
+	return ownership.consumers(variable).some((consumer) => {
+		// Taken with `inherit` by another element: that's an error of its own, and the value goes on from there.
+		const read = consumer.read === undefined ? undefined : model.reads[consumer.read];
+		if (!read) return consumer.read === undefined;
+		if (read.via === "style-query") return true;
+		const declaration = read.declaration === undefined ? undefined : model.declarations[read.declaration];
+		if (!declaration) return false;
+		if (!declaration.property.startsWith("--")) return true;
+		const into = ownership.variable(read.element, declaration.property);
+		return into !== undefined && !seen.has(into.id) && readByProperty(context, into, seen);
+	});
+}
+
+/** Whether something core can't read on the element may read a variable: an unknown, or a value it can't read. */
+function mayReadUnseen(context: Context, element: Id): boolean {
+	const { model } = context;
+	if (context.unknowns.has(element)) return true;
+	return (model.elements[element]?.blocks ?? []).some((id) =>
+		(model.blocks[id]?.declarations ?? []).some(
+			(declaration) => model.declarations[declaration]?.valueUnread,
+		),
+	);
 }
 
 /** A private taken with `inherit`: some owner of the element, in its component, must declare it. */

@@ -139,16 +139,14 @@ describe.each(configs)("%s", (_name, config) => {
 	const project = temporaryProject(classRoots);
 
 	it("reports a repeated custom property through bind-once, with Stylelint's own rule off", async () => {
-		expect(await warningsOf(config, project(), ".page { --s-color: red; --s-color: blue; }")).toEqual([
-			"statefulcss/bind-once: error",
-		]);
+		const repeated =
+			'.page { --s-color: red; --s-color: blue; color: var(--s-color); &[data-tone="x"] { --s-color: green; } }';
+		expect(await warningsOf(config, project(), repeated)).toEqual(["statefulcss/bind-once: error"]);
 		const existing: stylelint.Config = {
 			rules: { "declaration-block-no-duplicate-custom-properties": true },
 		};
 		const extended: stylelint.Config = { extends: [existing, config] };
-		expect(await warningsOf(extended, project(), ".page { --s-color: red; --s-color: blue; }")).toEqual([
-			"statefulcss/bind-once: error",
-		]);
+		expect(await warningsOf(extended, project(), repeated)).toEqual(["statefulcss/bind-once: error"]);
 	});
 });
 
@@ -207,7 +205,8 @@ describe.each(configs)("%s", (_name, config) => {
 	});
 
 	it.each(syntaxes)("accepts a component's defaults in a block of their own (%s)", async (syntax) => {
-		const code = ".button {\n\t& {\n\t\t--s-opacity: 1;\n\t}\n\n\topacity: var(--s-opacity);\n}";
+		const code =
+			'.button {\n\t& {\n\t\t--s-opacity: 1;\n\t}\n\n\topacity: var(--s-opacity);\n\n\t&[data-tone="quiet"] {\n\t\t--s-opacity: 0.5;\n\t}\n}';
 		expect(await warningsOf(config, project(), code, syntax)).toEqual([]);
 	});
 });

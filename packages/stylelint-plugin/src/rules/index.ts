@@ -4,6 +4,7 @@ import blockingStatesWin from "./blocking-states-win/index.js";
 import componentVariablesReadOnly from "./component-variables-read-only/index.js";
 import configCheck from "./config-check/index.js";
 import noAbbreviations from "./no-abbreviations/index.js";
+import noUnchangedStateVariables from "./no-unchanged-state-variables/index.js";
 import noUndeclaredStateVariables from "./no-undeclared-state-variables/index.js";
 import partVariables from "./part-variables/index.js";
 import partsInScope from "./parts-in-scope/index.js";
@@ -22,6 +23,7 @@ export const rules: readonly RuleDefinition[] = [
 	blockingStatesWin,
 	visitedColorsOnly,
 	noUndeclaredStateVariables,
+	noUnchangedStateVariables,
 	partsInScope,
 	partVariables,
 	stateVariableNames,

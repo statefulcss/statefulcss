@@ -1,0 +1,13 @@
+/* Fails statefulcss/no-undeclared-state-variables: the Card declares and changes its alignment, but nothing reads it. */
+
+/**
+ * Card
+ * @component card
+ */
+[data-component="card"] {
+	--s-justify-content: start;
+
+	&[data-align="end"] {
+		--s-justify-content: end;
+	}
+}

@@ -1435,3 +1435,90 @@ testRule(noUndeclaredStateVariables, {
 		},
 	],
 });
+
+// A state variable no property reads does nothing: a warning.
+const unreadState = (name: string, element: string) =>
+	`Unexpected "${name}" declared on ${element} but read by no property there. Bind it to its property on ${element}, or remove it and every write of it.`;
+
+testRule(noUndeclaredStateVariables, {
+	accept: [
+		{
+			description: "read by its property",
+			code: `[data-component="card"] { --s-gap: 0; gap: var(--s-gap); &:hover { --s-gap: 1px; } }`,
+		},
+		{
+			description: "read through another state variable's default, and in a fallback",
+			code: `
+				[data-component="button"] {
+					--s-background-color: black;
+					--s-color: contrast-color(var(--s-background-color));
+					--s-border-color: red;
+					color: var(--s-color);
+					outline-color: var(--t-focus, var(--s-border-color));
+					&:hover { --s-background-color: gray; }
+				}
+			`,
+		},
+		{
+			description: "read into a part variable that a part reads",
+			code: `
+				[data-component="button"] { --s-color: red; --p-icon-color: var(--s-color); &:hover { --p-icon-color: blue; } }
+				@scope ([data-component="button"]) to ([data-component]) { [data-part="icon"] { color: var(--p-icon-color); } }
+			`,
+		},
+		{
+			description: "an unknown on the element may read it",
+			code: `[data-component="card"] { --s-gap: 0; @include spacing; }`,
+			skip: { css: "@include is SCSS", vue: "@include is SCSS" },
+		},
+		{
+			description: "a value core can't read may read it",
+			code: `[data-component="card"] { --s-gap: 0; gap: #{$base}; }`,
+			skip: { css: "interpolation is SCSS", vue: "interpolation is SCSS" },
+		},
+	],
+	reject: [
+		{
+			description: "declared and changed, but no property reads it",
+			code: `[data-component="card"] { --s-justify-content: start; &[data-align="end"] { --s-justify-content: end; } }`,
+			warnings: [
+				{
+					message: unreadState("--s-justify-content", `"[data-component="card"]"`),
+					line: 1,
+					column: 27,
+					endLine: 1,
+					endColumn: 46,
+					severity: "warning",
+				},
+			],
+		},
+		{
+			description: "read only by another variable that nothing reads",
+			code: `[data-component="card"] { --s-gap: 0; --_space: var(--s-gap); }`,
+			warnings: [
+				{
+					message: unreadState("--s-gap", `"[data-component="card"]"`),
+					line: 1,
+					column: 27,
+					endLine: 1,
+					endColumn: 34,
+					severity: "warning",
+				},
+			],
+		},
+		{
+			description: "on a global element",
+			code: `html { --s-scroll-padding-block-start: 0; }`,
+			warnings: [
+				{
+					message: unreadState("--s-scroll-padding-block-start", `"html"`),
+					line: 1,
+					column: 8,
+					endLine: 1,
+					endColumn: 38,
+					severity: "warning",
+				},
+			],
+		},
+	],
+});

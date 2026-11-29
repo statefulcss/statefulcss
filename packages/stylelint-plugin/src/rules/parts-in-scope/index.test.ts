@@ -1421,6 +1421,64 @@ testRule(partsInScope, {
 	],
 });
 
+// Conditions along a placement, and rules that style inside the placed component.
+testRule(partsInScope, {
+	settings: { componentRoot: "class" },
+	reject: [
+		{
+			description: "the advice keeps the root's and the placed component's conditions",
+			code: `.layout { &[data-open] > [data-part="footer"] > .pager:hover { margin: 0; } }
+				/** @component pager */
+				.pager { display: block; }
+			`,
+			warnings: [
+				{
+					message: `Unexpected ".pager" selected from a root block: it's the root of the component "pager". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="pager" and write "&[data-open] > [data-part="footer"] > [data-slot="pager"]:hover".`,
+					line: 1,
+					column: 49,
+					endLine: 1,
+					endColumn: 55,
+					severity: "warning",
+				},
+			],
+		},
+		{
+			description: "a rule styling inside the placed component belongs in its own file",
+			code: `.layout { & > [data-part="footer"] > .pager > span { margin: 0; } }
+				/** @component pager */
+				.pager { display: block; }
+			`,
+			warnings: [
+				{
+					message: `Unexpected ".pager" selected from a root block, styling inside the component "pager". What's inside a component is styled in its own file, so move this rule there; place the component itself through a slot: give its root data-slot="pager" and select it with "[data-slot="pager"]".`,
+					line: 1,
+					column: 38,
+					endLine: 1,
+					endColumn: 44,
+					severity: "warning",
+				},
+			],
+		},
+		{
+			description: "a descendant step after a part: the part isn't also sent into the scope",
+			code: `.layout { & > [data-part="footer"] .pager { margin: 0; } }
+				/** @component pager */
+				.pager { display: block; }
+			`,
+			warnings: [
+				{
+					message: `Unexpected ".pager" selected from a root block: it's the root of the component "pager". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="pager", and step from the root through parts, each with ">", into "[data-slot="pager"]".`,
+					line: 1,
+					column: 36,
+					endLine: 1,
+					endColumn: 42,
+					severity: "warning",
+				},
+			],
+		},
+	],
+});
+
 // A class beside the attribute is read across pseudo-classes and their brackets.
 testRule(partsInScope, {
 	reject: [
@@ -1436,6 +1494,22 @@ testRule(partsInScope, {
 					endColumn: 66,
 				},
 			],
+		},
+	],
+	accept: [
+		{
+			description: "the attribute inside :not() or as one alternative of :is() isn't beside the class",
+			code: `
+				.tabs:not([data-component="tabs"]) { display: flex; }
+				.tabs:is([data-component="tabs"], [hidden]) { display: flex; }
+			`,
+		},
+		{
+			description: "a class that's the only argument of a function beside the attribute",
+			code: `
+				[data-component="tabs"]:where(.tabs) { display: flex; }
+				[data-component="tabs"]:is(.tabs) { display: flex; }
+			`,
 		},
 	],
 });

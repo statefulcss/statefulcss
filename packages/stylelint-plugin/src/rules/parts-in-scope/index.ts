@@ -11,6 +11,8 @@ const messages = {
 		`Unexpected ${slot} without ":global()" in an Astro <style>. Astro adds this file's scope to it, so a component from another file placed there won't match. Write ":global(${written})".`,
 	classPlacementPath: (written: string, name: string, slot: string) =>
 		`Unexpected "${written}" selected from a root block: it's the root of the component "${name}". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="${name}", and step from the root through parts, each with ">", into "${slot}".`,
+	classPlacementInside: (written: string, name: string, slot: string) =>
+		`Unexpected "${written}" selected from a root block, styling inside the component "${name}". What's inside a component is styled in its own file, so move this rule there; place the component itself through a slot: give its root data-slot="${name}" and select it with "${slot}".`,
 	classPlacement: (written: string, name: string, slot: string) =>
 		`Unexpected "${written}" selected from a root block: it's the root of the component "${name}". Selecting a component by its class stops working when it moves to its own file or under CSS Modules, so place it through a slot: give its root data-slot="${name}" and write "${slot}".`,
 	classRoot: (root: string, attribute: string) =>
@@ -136,14 +138,16 @@ function checkRootForms(model: Model, settings: Settings, report: Report): void 
 			if (identity.kind === "class") {
 				const beside = attributeBeside(identity.at, settings.componentAttribute);
 				// A class beside the attribute that doesn't repeat the component's name is a condition
-				// (`[data-component="card"].is-open`): removing it would change what the rule selects.
-				if (beside !== undefined && !namesComponent(beside, identity.className, component)) continue;
+				// (`[data-component="card"].is-open`), and one inside a function (`:where(.tabs)`) can't be removed
+				// alone: either way, removing it would change what the rule selects.
+				if (beside && (beside.nested || !namesComponent(beside.value, identity.className, component)))
+					continue;
 				report(
 					beside === undefined
 						? { message: "classRoot", args: [root, attribute], at: identity.at }
 						: {
 								message: "classBesideAttribute",
-								args: [root, `[${settings.componentAttribute}="${beside}"]`],
+								args: [root, `[${settings.componentAttribute}="${beside.value}"]`],
 								at: identity.at,
 							},
 				);
@@ -185,7 +189,7 @@ function evident(model: Model, settings: Settings, component: Component): boolea
 	return component.rootBlocks.some((identity) => {
 		if (identity.kind !== "class") return false;
 		const beside = attributeBeside(identity.at, settings.componentAttribute);
-		return beside !== undefined && namesComponent(beside, identity.className, component);
+		return beside !== undefined && namesComponent(beside.value, identity.className, component);
 	});
 }
 
@@ -243,6 +247,27 @@ function checkPlacements(model: Model, settings: Settings, report: Report): Posi
 			const attribute = `[${settings.slotAttribute}="${other.name}"]`;
 			const slot = scoped ? `:global(${attribute})` : attribute;
 			const between = block.path.slice(1, index);
+			// The parts on the way become a placement path once the class is a slot, so they aren't reported as
+			// outside the scope too: moving them into the scope would leave the slotted component out.
+			placed.push(...between.filter((one) => one.names === "part").map((one) => one.at));
+			// The conditions written on one step of the path, as written: `[data-open]`, `:first-child`, `:hover`.
+			const conditionsAt = (at: number): string =>
+				block.conditions
+					.filter((condition) => condition.step === at)
+					.map((condition) => condition.text)
+					.join("");
+			// The rule styles something inside the other component (`.pager > span`, `.pager::after`): that belongs
+			// in its own file, whatever the path.
+			const inside = index < block.path.length - 1 || element?.kind === "pseudo-element";
+			if (inside) {
+				report({
+					message: "classPlacementInside",
+					args: [step.text, other.name, slot],
+					at: step.at,
+					severity: "warning",
+				});
+				return;
+			}
 			// A placement path steps from the root through parts, each with `>`. Otherwise no selector can be
 			// suggested by replacing the class alone.
 			if (step.combinator !== ">" || between.some((one) => one.combinator !== ">" || one.names !== "part")) {
@@ -254,24 +279,15 @@ function checkPlacements(model: Model, settings: Settings, report: Report): Posi
 				});
 				return;
 			}
-			// The path up to the class, with only the class replaced, and the conditions on its parts kept:
-			// `& > [data-part="footer"]:first-child > [data-slot="pager"]`.
-			const path = between
-				.map((one, at) => {
-					const conditions = block.conditions
-						.filter((condition) => condition.step === at + 1 && condition.on === "path")
-						.map((condition) => condition.text)
-						.join("");
-					return ` > ${one.text}${conditions}`;
-				})
-				.join("");
+			// The path with only the class replaced, every condition kept, the root's included:
+			// `&[data-open] > [data-part="footer"]:first-child > [data-slot="pager"]:hover`.
+			const path = between.map((one, at) => ` > ${one.text}${conditionsAt(at + 1)}`).join("");
 			report({
 				message: "classPlacement",
-				args: [step.text, other.name, `&${path} > ${slot}`],
+				args: [step.text, other.name, `&${conditionsAt(0)}${path} > ${slot}${conditionsAt(index)}`],
 				at: step.at,
 				severity: "warning",
 			});
-			placed.push(...between.map((one) => one.at));
 		});
 	}
 	return placed;
@@ -287,17 +303,28 @@ function classFor(name: string): string | undefined {
 	return /^-?[_a-zA-Z][-\w]*$/.test(name) ? `.${name}` : undefined;
 }
 
+/** What sits beside a class in its compound: the component attribute's value, and whether the class is inside a function. */
+interface Beside {
+	/** The value of a component attribute written at the compound's own level, not inside `:not()` or `:is()`. */
+	readonly value: string;
+	/** The class sits inside a function (`:where(.tabs)`), so removing it would leave the function empty or change it. */
+	readonly nested: boolean;
+}
+
 /**
- * The component attribute's value in the compound a class is written in (`tabs` for `[data-component="tabs"].tabs`),
- * or undefined. Quoted text and what's inside brackets never end the compound or count as the attribute.
+ * The component attribute beside a class (`tabs` for `[data-component="tabs"].tabs`), or undefined. Only an attribute
+ * at the compound's own level counts: inside `:not()` it's excluded, inside `:is()` it's one alternative. Quoted text
+ * and what's inside brackets or parentheses never end the compound.
  */
-function attributeBeside(at: Position, componentAttribute: string): string | undefined {
+function attributeBeside(at: Position, componentAttribute: string): Beside | undefined {
 	const text = valueOf(at.node);
 	// The compound's start and end: a boundary outside brackets, parentheses and quotes.
 	let start = 0;
 	let end = text.length;
 	let depth = 0;
+	let nested = false;
 	for (let index = 0; index < text.length; index++) {
+		if (index === at.index) nested = depth > 0;
 		const char = text[index] ?? "";
 		if (char === "\\") index++;
 		else if (char === '"' || char === "'") {
@@ -312,21 +339,25 @@ function attributeBeside(at: Position, componentAttribute: string): string | und
 			}
 		}
 	}
-	// Each attribute selector in it, read whole.
+	// Each attribute selector at the compound's own level, read whole.
 	const compound = text.slice(start, end);
 	const pattern = new RegExp(
 		`^\\[\\s*${escaped(componentAttribute)}\\s*=\\s*(?:"([^"]*)"|'([^']*)'|([^\\s\\]"']+))\\s*(?:[is]\\s*)?\\]`,
 		"i",
 	);
+	let parentheses = 0;
 	for (let index = 0; index < compound.length; index++) {
 		const char = compound[index];
 		if (char === "\\") index++;
 		else if (char === '"' || char === "'") {
 			for (index++; index < compound.length && compound[index] !== char; index++)
 				if (compound[index] === "\\") index++;
-		} else if (char === "[") {
+		} else if (char === "(") parentheses++;
+		else if (char === ")") parentheses = Math.max(0, parentheses - 1);
+		else if (char === "[" && parentheses === 0) {
 			const match = pattern.exec(compound.slice(index));
-			if (match) return match[1] ?? match[2] ?? match[3];
+			const value = match?.[1] ?? match?.[2] ?? match?.[3];
+			if (value !== undefined) return { value, nested };
 		}
 	}
 	return undefined;

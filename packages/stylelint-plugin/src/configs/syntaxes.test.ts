@@ -486,6 +486,25 @@ describe("recommended in Astro and Svelte components", () => {
 		});
 	});
 
+	it("still warns when only a rule inside the scope reads the slot's variable", async () => {
+		const code = `
+			<div data-component="card"></div>
+			<style>
+				.card {
+					--p-action-justify-self: start;
+					&[data-align="end"] { --p-action-justify-self: end; }
+				}
+				@scope (.card) to (:global([data-component])) {
+					[data-part="footer"] { display: grid; }
+					:scope > :global([data-slot="action"]) { justify-self: var(--p-action-justify-self); }
+				}
+			</style>
+		`;
+		expect(await lintFiles(project(), { "src/card.astro": code }, components)).toEqual({
+			[path.join("src", "card.astro")]: ["4: statefulcss/no-undeclared-state-variables"],
+		});
+	});
+
 	it("warns about a slot placed without :global() in an Astro scoped <style> only", async () => {
 		const global = ":global([data-component])";
 		expect(

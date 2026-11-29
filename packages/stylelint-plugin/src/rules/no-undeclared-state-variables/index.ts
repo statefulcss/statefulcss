@@ -337,8 +337,10 @@ function readThroughEscape(context: Context, variable: Variable): boolean {
 	if (rootKey === undefined) return false;
 	return model.reads.some((read) => {
 		if (read.name !== variable.name || model.elements[read.element]?.kind !== "foreign") return false;
-		const root = model.blocks[read.block]?.path[0];
-		return root?.names === "root" && root.text === rootKey;
+		// Read from the root block: inside the scope, the limit leaves the slotted component out.
+		const block = model.blocks[read.block];
+		const root = block?.path[0];
+		return block?.reach !== "scope" && root?.names === "root" && root.text === rootKey;
 	});
 }
 

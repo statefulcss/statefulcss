@@ -110,6 +110,8 @@ export interface ComponentVariableRead {
 	readonly on: ElementRef;
 	/** The property or variable whose value reads it: `--s-padding-inline`. */
 	readonly property: string;
+	/** The fallback's text, as written: `var(--t-space-2)` in `var(--c-card-gap, var(--t-space-2))`. Undefined with none. */
+	readonly fallback: string | undefined;
 	/** The declaration that reads it. */
 	readonly at: Location;
 	/** Set when it's reached only through a class root with no `@component` tag. */
@@ -344,6 +346,7 @@ function variableFactsOf(
 	const addRead = (
 		owner: Extract<Owner, { kind: "component" }>,
 		name: string,
+		fallback: string | undefined,
 		declaration: Model["declarations"][number],
 	) => {
 		const facts = of(owner.name);
@@ -353,6 +356,7 @@ function variableFactsOf(
 				name,
 				on: owner.on,
 				property: declaration.property,
+				fallback,
 				at: locate.declaration(declaration.node),
 				...untaggedClassOf(model, owner, declaration.node),
 			},
@@ -365,7 +369,7 @@ function variableFactsOf(
 		const owner = ownerOf(model, read.element);
 		if (!declaration || owner?.kind !== "component") continue;
 		if (!once(`read ${read.element} ${declaration.written} ${read.name}`)) continue;
-		addRead(owner, read.name, declaration);
+		addRead(owner, read.name, read.fallback, declaration);
 	}
 
 	// Core reads nothing from a value with a preprocessor's syntax in it. A name written whole in a `var()` is still
@@ -380,7 +384,7 @@ function variableFactsOf(
 		for (const read of named) {
 			if (roleOf(read.name) !== "component") continue;
 			if (!once(`read ${element} ${declaration.written} ${read.name}`)) continue;
-			addRead(owner, read.name, declaration);
+			addRead(owner, read.name, read.fallback, declaration);
 		}
 		if (named.length < (declaration.value.match(/\bvar\(/gi) ?? []).length) {
 			markIncomplete(owner);

@@ -177,11 +177,13 @@ describe("factsOf, variables", () => {
 			'[data-component="card"] [data-part="title"] { margin: var(--c-card-title-gap); }',
 		].join("\n");
 		const [card] = (await read("card.css", text)).components;
-		expect(card?.componentVariables.map((one) => [one.name, one.on, one.property, short(one.at)])).toEqual([
-			["--c-card-gap", { kind: "root" }, "--s-gap", "2:2"],
-			["--c-card-padding", { kind: "root" }, "padding", "3:2"],
-			["--c-card-accent", { kind: "root" }, "color", "6:2"],
-			["--c-card-title-gap", { kind: "part", name: "title" }, "margin", "8:47"],
+		expect(
+			card?.componentVariables.map((one) => [one.name, one.on, one.property, one.fallback, short(one.at)]),
+		).toEqual([
+			["--c-card-gap", { kind: "root" }, "--s-gap", "1rem", "2:2"],
+			["--c-card-padding", { kind: "root" }, "padding", undefined, "3:2"],
+			["--c-card-accent", { kind: "root" }, "color", undefined, "6:2"],
+			["--c-card-title-gap", { kind: "part", name: "title" }, "margin", undefined, "8:47"],
 		]);
 	});
 
@@ -271,9 +273,9 @@ describe("factsOf, variables", () => {
 		].join("\n");
 		const facts = await read("card.scss", text);
 		const [card] = facts.components;
-		expect(card?.componentVariables.map((one) => [one.name, short(one.at)])).toEqual([
-			["--c-card-gap", "2:2"],
-			["--c-card-padding", "3:2"],
+		expect(card?.componentVariables.map((one) => [one.name, one.fallback, short(one.at)])).toEqual([
+			["--c-card-gap", "#{$gap}", "2:2"],
+			["--c-card-padding", "$padding", "3:2"],
 		]);
 		expect(card?.incomplete).toEqual([{ kind: "part", name: "title" }]);
 		expect(facts.unknowns.map((unknown) => [unknown.reason, textAt(text, unknown.at)])).toEqual([

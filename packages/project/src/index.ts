@@ -1,4 +1,6 @@
 export { checkComponentNames, componentNames } from "./checks/component-names.js";
+export { checkComponentVariableOwners, componentVariableOwners } from "./checks/component-variable-owners.js";
+export { checkQueryVariableOwners, queryVariableOwners } from "./checks/query-variable-owners.js";
 export type { Finding } from "./checks/finding.js";
 export {
 	type ComponentFacts,
@@ -19,6 +21,7 @@ export { listFiles } from "./files.js";
 export {
 	componentAt,
 	type ComponentRef,
+	isDefinition,
 	joinGraph,
 	namesComponent,
 	type ProjectComponent,

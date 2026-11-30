@@ -1,0 +1,3 @@
+[data-component="tab-list"] {
+	gap: var(--c-tab-list-gap);
+}

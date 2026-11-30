@@ -7,6 +7,8 @@ import { findConfig, type Settings } from "@statefulcss/config";
 import { analyze } from "@statefulcss/core";
 
 import { checkComponentNames } from "./checks/component-names.js";
+import { checkComponentVariableOwners } from "./checks/component-variable-owners.js";
+import { checkQueryVariableOwners } from "./checks/query-variable-owners.js";
 import type { Finding } from "./checks/finding.js";
 import { factsOf, type FileFacts, locator, unreadFacts } from "./facts.js";
 import { listFiles, relativePath } from "./files.js";
@@ -52,7 +54,12 @@ export async function openProject(options: OpenOptions = {}): Promise<Project> {
 		configFile: found.file,
 		settings,
 		graph,
-		findings: () => (findings ??= [...checkComponentNames(graph)].sort(byPlace)),
+		findings: () =>
+			(findings ??= [
+				...checkComponentNames(graph),
+				...checkComponentVariableOwners(graph),
+				...checkQueryVariableOwners(graph),
+			].sort(byPlace)),
 	};
 }
 

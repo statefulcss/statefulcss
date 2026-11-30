@@ -1,0 +1,4 @@
+[data-component="card"] {
+	gap: var(--c-card-gap);
+	padding: var(--c-card-padding);
+}

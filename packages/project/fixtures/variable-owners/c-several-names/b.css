@@ -1,0 +1,4 @@
+[data-component="panel"] {
+	padding: var(--c-card-padding);
+	gap: var(--c-card-gap);
+}

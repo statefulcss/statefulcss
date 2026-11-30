@@ -1,0 +1,7 @@
+[data-component="tabs"] {
+	--q-tabs-blocked: false;
+
+	&[data-blocked] {
+		--q-tabs-blocked: true;
+	}
+}

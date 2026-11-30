@@ -1,0 +1,5 @@
+[data-component="panel"] {
+	@container style(--q-tabs-blocked: true) {
+		opacity: 0.5;
+	}
+}

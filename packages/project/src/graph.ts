@@ -127,6 +127,15 @@ class Index<Kind extends string> {
 	}
 }
 
+/**
+ * Whether a component in a file defines a component: it has a root block that names one. A file that only styles
+ * the parts of a component defined elsewhere, or a plain class under attribute roots, defines none.
+ */
+export function isDefinition(graph: ProjectGraph, ref: ComponentRef): boolean {
+	const component = graph.files.find((facts) => facts.path === ref.file)?.components[ref.index];
+	return component?.rootBlocks.some((block) => namesComponent(block, graph.settings)) ?? false;
+}
+
 /** The facts a reference points at. */
 export function componentAt(
 	graph: ProjectGraph,

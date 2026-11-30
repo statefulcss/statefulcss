@@ -4,7 +4,10 @@ import valueParser from "postcss-value-parser";
 export interface ValueRead {
 	readonly name: string;
 	readonly hasFallback: boolean;
-	/** The fallback's text as written, without the comma and the spaces around it; undefined with none. */
+	/**
+	 * The fallback's text as the value writes it, from the first thing after the comma to the last before the closing
+	 * parenthesis. Undefined with none; empty for `var(--a,)`.
+	 */
 	readonly fallback: string | undefined;
 	/** It sits inside another `var()`'s fallback. */
 	readonly inFallback: boolean;
@@ -21,7 +24,7 @@ export function readsOf(value: string): ValueRead[] {
 	try {
 		const { nodes } = valueParser(value);
 		const words = nodes.filter((node) => node.type !== "space" && node.type !== "comment");
-		collect(nodes, words.length === 1 ? "whole" : "word", false, found);
+		collect(value, nodes, words.length === 1 ? "whole" : "word", false, found);
 	} catch {
 		// A value the parser gives up on reads nothing core can name.
 	}
@@ -29,6 +32,7 @@ export function readsOf(value: string): ValueRead[] {
 }
 
 function collect(
+	value: string,
 	nodes: readonly valueParser.Node[],
 	position: ValueRead["position"],
 	inFallback: boolean,
@@ -39,16 +43,28 @@ function collect(
 		const name = node.value.toLowerCase();
 		if (name !== "var") {
 			// `url(var(--x))` is a URL, not a read.
-			if (name !== "url") collect(node.nodes, inFallback ? position : "function", inFallback, found);
+			if (name !== "url") collect(value, node.nodes, inFallback ? position : "function", inFallback, found);
 			continue;
 		}
 		const [first] = node.nodes.filter((inner) => inner.type !== "space" && inner.type !== "comment");
 		if (first?.type !== "word" || !first.value.startsWith("--")) continue;
 		const comma = node.nodes.findIndex((inner) => inner.type === "div" && inner.value === ",");
-		const fallback = comma === -1 ? undefined : valueParser.stringify(node.nodes.slice(comma + 1)).trim();
+		const fallback = comma === -1 ? undefined : textOf(value, node.nodes.slice(comma + 1));
 		found.push({ name: first.value, hasFallback: comma !== -1, fallback, inFallback, position });
-		if (comma !== -1) collect(node.nodes.slice(comma + 1), position, true, found);
+		if (comma !== -1) collect(value, node.nodes.slice(comma + 1), position, true, found);
 	}
+}
+
+/**
+ * The text some nodes cover in the value, from the first to the last that isn't white space. It's cut from the value
+ * itself, so an escaped space (`foo\ `) or a no-break space stays part of its word, and a deep fallback costs no
+ * recursion.
+ */
+function textOf(value: string, nodes: readonly valueParser.Node[]): string {
+	const written = nodes.filter((node) => node.type !== "space");
+	const first = written[0];
+	const last = written.at(-1);
+	return first && last ? value.slice(first.sourceIndex, last.sourceEndIndex) : "";
 }
 
 /** What decides how a quoted string is read: SCSS and Less interpolate inside one, plain CSS doesn't. */

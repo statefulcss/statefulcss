@@ -1,0 +1,7 @@
+[data-component="card"] [data-part="title"] {
+	color: red;
+}
+
+[data-component="card"]::before {
+	content: "";
+}

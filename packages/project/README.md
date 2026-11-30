@@ -14,14 +14,14 @@ for (const finding of project.findings()) console.log(finding.message);
 ```
 
 1. **It finds the config** the way the Stylelint plugin does, up from the folder. The config's folder is the project's folder. With no config, the folder you gave is, with the default settings.
-2. **It lists the files** under that folder that `files` matches and `ignoreFiles` doesn't. It always leaves out `node_modules`, folders whose name starts with a dot, and folders with a config of their own, which are other projects.
-3. **It parses each file by its extension.** `.css` with PostCSS, `.scss` with `postcss-scss`, and `.astro`, `.vue`, `.svelte` and `.html` with `postcss-html`, one stylesheet for each `<style>` block. It doesn't read the project's Stylelint config. A file it can't parse is listed with the reason, and nothing in it is checked.
-4. **It turns each file into its facts:** plain JSON with the file's components, their names, how the build isolates each root, and where its root blocks and scopes are written. A file's facts depend only on its text and the settings.
+2. **It lists the files** under that folder that `files` matches and `ignoreFiles` doesn't. It always leaves out `node_modules`, folders whose name starts with a dot, and folders with a config of their own, which are other projects. It reads a file only at its own path: nothing is read through a symbolic link.
+3. **It parses each file by its extension.** `.css` with PostCSS, `.scss` with `postcss-scss`, and `.astro`, `.vue`, `.svelte` and `.html` with `postcss-html`, one stylesheet for each `<style>` block. Inline `style` attributes aren't read, and neither is a `<style>` written inside an Astro or Svelte `{…}` expression. It doesn't read the project's Stylelint config. A file it can't open or parse is listed with the reason, and nothing in it is checked. A `<style lang="…">` block it has no parser for is listed too.
+4. **It turns each file into its facts:** plain JSON with the file's components, their names, how the build isolates each root, and where its root blocks and scopes are written. A file's facts depend only on its path, its text and the settings.
 5. **It joins the facts by name,** and runs the checks over them.
 
 ## Installing
 
-`postcss-scss` is an optional peer: only a project with `.scss` files needs it, and such a project already has it for Stylelint. Without it, `.scss` files are listed as not read.
+`postcss-scss` is an optional peer: only a project with SCSS needs it, in `.scss` files or in `<style lang="scss">` blocks, and such a project usually has it already for Stylelint. Without it, `.scss` files and those blocks are listed as not read.
 
 ## The checks
 
@@ -30,8 +30,8 @@ for (const finding of project.findings()) console.log(finding.message);
 A component is defined once.
 
 - **An error:** two files have a root block with the same root selector, and the build keeps them apart nowhere, so their styles apply to the same elements. `[data-component="card"]` in two `.css` files, or in two CSS Modules, since attributes aren't hashed. A root in a scoped block meets a root in global CSS: the global one matches both.
-- **A warning:** two components with the same name in scoped blocks (Astro's `<style>`, Vue's `<style scoped>`, Svelte's `<style>`). Their styles stay apart, but the name means two components in devtools and in markup.
-- **Nothing:** two root blocks in one file (that's one component), two class roots in CSS Modules (each ships under its own name), and a file that only styles another file's parts.
+- **A warning:** two components with the same name whose styles stay apart: in scoped blocks (Astro's `<style>`, Vue's `<style scoped>`, Svelte's `<style>`), or written with different root selectors (`.card` and `[data-component="card"]`). The name still means two components in devtools and in markup. A name that already has an error gets no warning.
+- **Nothing:** two root blocks in one file (that's one component), two class roots in CSS Modules (each ships under its own name), a file that only styles another file's parts, and a rule that names the root only on its way to a part (`[data-component="card"] [data-part="title"]`).
 
 ## License
 

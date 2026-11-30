@@ -8,10 +8,10 @@ import { analyze } from "@statefulcss/core";
 
 import { checkComponentNames } from "./checks/component-names.js";
 import type { Finding } from "./checks/finding.js";
-import { factsOf, type FileFacts, unreadFacts } from "./facts.js";
+import { factsOf, type FileFacts, locator, unreadFacts } from "./facts.js";
 import { listFiles, relativePath } from "./files.js";
 import { joinGraph, type ProjectGraph } from "./graph.js";
-import { parseFile } from "./parse.js";
+import { parseFile, stylesNotRead } from "./parse.js";
 
 export interface OpenOptions {
 	/** Where to look for the config, up from here. Default: the working directory. */
@@ -42,7 +42,7 @@ export async function openProject(options: OpenOptions = {}): Promise<Project> {
 	const folder = found.file ? found.folder : start;
 	const settings = found.settings;
 
-	const files = await listFiles(folder, settings, found.file);
+	const files = await listFiles(folder, settings);
 	const facts = await Promise.all(files.map((file) => readFacts(folder, file, settings)));
 	const graph = joinGraph(folder, settings, facts);
 	let findings: Finding[] | undefined;
@@ -58,7 +58,14 @@ export async function openProject(options: OpenOptions = {}): Promise<Project> {
 
 /** One file's facts, from its text on disk. */
 export async function readFacts(folder: string, file: string, settings: Settings): Promise<FileFacts> {
-	const text = await readFile(file, "utf8");
+	let text: string;
+	try {
+		text = await readFile(file, "utf8");
+	} catch (error) {
+		// One file that can't be read doesn't stop the others.
+		const detail = error instanceof Error ? error.message : String(error);
+		return unreadFacts(relativePath(folder, file), "", { reason: "unreadable", detail, at: undefined });
+	}
 	return factsFromText(folder, file, text, settings);
 }
 
@@ -73,7 +80,25 @@ export async function factsFromText(
 	const hash = createHash("sha256").update(text).digest("hex");
 	const parsed = await parseFile(file, relative, text);
 	if ("notRead" in parsed) return unreadFacts(relative, hash, parsed.notRead);
-	return factsOf(analyze(parsed.root, settings), relative, hash, text);
+	const embedded = parsed.root.type === "document";
+	const facts = factsOf(analyze(parsed.root, settings), relative, hash, text, embedded);
+	const skipped = stylesNotRead(text, parsed.root);
+	if (skipped.length === 0) return facts;
+	const locate = locator(relative, text, embedded);
+	return {
+		...facts,
+		unknowns: [
+			...facts.unknowns,
+			...skipped.map(({ lang, offset }) => ({
+				reason: "no-parser",
+				detail:
+					lang === "scss"
+						? `A <style lang="scss"> block needs postcss-scss.`
+						: `No parser for a <style lang="${lang}"> block.`,
+				at: locate.range(offset, offset + "<style".length),
+			})),
+		],
+	};
 }
 
 function byPlace(a: Finding, b: Finding): number {

@@ -43,9 +43,21 @@ describe("component-names", () => {
 			// A <style> inside <svelte:head> ships as a plain tag.
 			["svelte-head-and-global", ["error src/Card.svelte:3:1 src/styles/card.css:1:1"]],
 			["scss-and-css", ["error a/card.scss:2:1 b/card.css:1:1"]],
+			// The clash is the selector's: each file's block with that selector is placed, whatever else the file has.
+			["mixed-root-forms", ["error a.css:1:1 b.css:5:1"]],
+			// A CSS Module hashes the class, not the attribute beside it.
+			["module-class-and-attribute", ["error a.module.css:5:1 b.css:1:1"]],
+			// Different `@component` tags don't keep the same selector apart.
+			["different-tags-same-selector", ["error a.css:2:1 b.css:2:1 c.css:2:1"]],
+			// An inline style isn't read, so it can't hide the file's stylesheet.
+			["inline-style-not-read", ["error a.html:3:2 b.css:1:1"]],
 		])("%s", async (fixture, expected) => {
 			expect(await findingsIn(fixture)).toEqual(expected);
 		});
+	});
+
+	it("warns for scoped root blocks, even when a plain block of the file only holds a scope", async () => {
+		expect(await findingsIn("vue-plain-scope-and-scoped-root")).toEqual(["warning A.vue:10:1 B.vue:2:1"]);
 	});
 
 	it("warns once for the same name in scoped blocks, whose styles stay apart", async () => {
@@ -69,9 +81,20 @@ describe("component-names", () => {
 			"html-off-by-default",
 			// A root inside :global() isn't read, so nothing is reported for it.
 			"global-escape-in-svelte",
+			// A rule that only names the root on its way to a part doesn't define the component.
+			"part-only-mention",
+			// A <style> inside an expression is text the page shows.
+			"style-in-expression",
 		])("%s", async (fixture) => {
 			expect(await findingsIn(fixture)).toEqual([]);
 		});
+	});
+
+	it("lists a <style> block it has no parser for", async () => {
+		const project = await openProject({ folder: path.join(fixtures, "style-lang-without-parser") });
+		expect(project.graph.files[0]?.unknowns).toEqual([
+			expect.objectContaining({ reason: "no-parser", at: expect.objectContaining({ line: 1, column: 1 }) }),
+		]);
 	});
 
 	it("leaves a file it can't read out, and lists it with the reason", async () => {

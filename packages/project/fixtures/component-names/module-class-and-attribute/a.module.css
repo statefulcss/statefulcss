@@ -1,0 +1,7 @@
+.card {
+	color: red;
+}
+
+[data-component="card"] {
+	color: red;
+}

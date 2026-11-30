@@ -38,8 +38,8 @@ describe("factsOf", () => {
 		const facts = await read(file, text);
 		const [card] = facts.components;
 		expect(card?.rootBlocks).toHaveLength(1);
-		expect(card?.rootBlocks[0]).toMatchObject({ file, line: linesBefore + 1, column: 1 });
-		expect(textAt(text, card!.rootBlocks[0]!)).toBe('[data-component="card"]');
+		expect(card?.rootBlocks[0]?.at).toMatchObject({ file, line: linesBefore + 1, column: 1 });
+		expect(textAt(text, card!.rootBlocks[0]!.at)).toBe('[data-component="card"]');
 		expect(card?.scopes[0]?.at.line).toBe(linesBefore + 4);
 		expect(textAt(text, card!.scopes[0]!.at)).toBe('([data-component="card"]) to ([data-component])');
 	});
@@ -67,7 +67,10 @@ describe("factsOf", () => {
 		);
 		expect(facts.components).toHaveLength(1);
 		expect(facts.components[0]?.isolation).toBe("none");
-		expect(facts.components[0]?.rootBlocks.map((at) => at.line)).toEqual([3, 6]);
+		expect(facts.components[0]?.rootBlocks.map((block) => [block.at.line, block.isolation])).toEqual([
+			[3, "scoped"],
+			[6, "none"],
+		]);
 	});
 
 	it("keeps no object from core, so the facts are JSON", async () => {
@@ -90,7 +93,36 @@ describe("factsOf", () => {
 	});
 
 	it("counts places after a byte order mark as editors do", async () => {
-		const facts = await read("card.css", '﻿[data-component="card"] { padding: 0; }');
-		expect(facts.components[0]?.rootBlocks[0]).toMatchObject({ line: 1, column: 1, endColumn: 24 });
+		const bom = "\uFEFF";
+		const css = '[data-component="card"] { padding: 0; }';
+		const inCss = await read("card.css", `${bom}${css}`);
+		expect(inCss.components[0]?.rootBlocks[0]?.at).toMatchObject({ line: 1, column: 1, endColumn: 24 });
+		const inVue = await read("Card.vue", `${bom}<style scoped>\r\n  ${css}\r\n</style>\r\n`);
+		expect(inVue.components[0]?.rootBlocks[0]?.at).toMatchObject({ line: 2, column: 3, endColumn: 26 });
+	});
+
+	it("counts a lone carriage return as a line end, as editors do", async () => {
+		const facts = await read("card.css", '/* card */\r  [data-component="card"] { padding: 0; }');
+		expect(facts.components[0]?.rootBlocks[0]?.at).toMatchObject({ line: 2, column: 3 });
+	});
+
+	it("counts only rules that style the root as root blocks", async () => {
+		const facts = await read(
+			"card.css",
+			'[data-component="card"] [data-part="title"] { color: red; }\n[data-component="card"]::before { content: ""; }\n',
+		);
+		expect(facts.components[0]?.rootBlocks).toEqual([]);
+	});
+
+	it("keeps each root block's own form and isolation", async () => {
+		const facts = await read(
+			"card.module.css",
+			'.card { padding: 0; }\n[data-component="card"] { margin: 0; }\n',
+			{ ...defaults, componentRoot: "class" },
+		);
+		expect(facts.components[0]?.rootBlocks.map((block) => [block.identity, block.isolation])).toEqual([
+			[{ kind: "class", className: "card" }, "hashed"],
+			[{ kind: "attribute", value: "card" }, "none"],
+		]);
 	});
 });

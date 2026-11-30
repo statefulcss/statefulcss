@@ -1,9 +1,9 @@
 // Which files make up a project: those under its folder that `files` matches and `ignoreFiles` doesn't, leaving out
 // node_modules, folders whose name starts with a dot, and nested projects.
-import { glob } from "node:fs/promises";
+import { access, glob, readFile, realpath } from "node:fs/promises";
 import path from "node:path";
 
-import { ConfigError, findConfig, type Settings } from "@statefulcss/config";
+import { configFileNames, packageJsonKey, type Settings } from "@statefulcss/config";
 
 /** A path from the project's folder, with `/` between folders, as globs and places write it. */
 export function relativePath(folder: string, file: string): string {
@@ -11,40 +11,83 @@ export function relativePath(folder: string, file: string): string {
 }
 
 /**
- * The project's files, as absolute paths in a stable order. `configFile` is the project's own config, undefined with
- * none: a file whose nearest config is another one belongs to that other project.
+ * The project's files, as absolute paths in a stable order. Only regular files are listed, and only where they are:
+ * a path through a symbolic link is left out, so no file is read twice and none from outside the folder gets in.
  */
-export async function listFiles(
-	folder: string,
-	settings: Settings,
-	configFile: string | undefined,
-): Promise<string[]> {
-	const listed: string[] = [];
+export async function listFiles(folder: string, settings: Settings): Promise<string[]> {
+	const realFolder = await realpath(folder);
 	const exclude = (entry: string | { readonly name: string }): boolean => {
 		const name = path.basename(typeof entry === "string" ? entry : entry.name);
 		return name === "node_modules" || (name.startsWith(".") && name !== "." && name !== "..");
 	};
-	for await (const entry of glob([...settings.files], { cwd: folder, exclude })) {
-		const relative = entry.split(path.sep).join("/");
+	const listed = new Set<string>();
+	for await (const entry of glob([...settings.files], { cwd: folder, exclude, withFileTypes: true })) {
+		if (!entry.isFile()) continue;
+		const file = path.join(entry.parentPath, entry.name);
+		const relative = relativePath(folder, file);
 		if (settings.ignoreFiles.some((pattern) => path.matchesGlob(relative, pattern))) continue;
-		listed.push(relative);
+		listed.add(relative);
 	}
 
+	const boundaries = new Map<string, Promise<boolean>>();
 	const files: string[] = [];
-	for (const relative of [...new Set(listed)].sort()) {
+	for (const relative of [...listed].sort()) {
 		const file = path.join(folder, relative);
-		if (await belongsTo(file, configFile)) files.push(file);
+		if (await inNestedProject(folder, relative, boundaries)) continue;
+		// A folder on the way may be a link; the file is read only at its own path.
+		const real = await realpath(file).catch(() => undefined);
+		if (real !== path.join(realFolder, relative)) continue;
+		files.push(file);
 	}
 	return files;
 }
 
-/** Whether a file's nearest config is the project's, as the plugin decides which config a file follows. */
-async function belongsTo(file: string, configFile: string | undefined): Promise<boolean> {
+/** Whether a folder between the file and the project's folder has a config of its own: that's another project. */
+async function inNestedProject(
+	folder: string,
+	relative: string,
+	boundaries: Map<string, Promise<boolean>>,
+): Promise<boolean> {
+	const parts = relative.split("/").slice(0, -1);
+	for (let depth = 1; depth <= parts.length; depth++) {
+		const directory = path.join(folder, ...parts.slice(0, depth));
+		let boundary = boundaries.get(directory);
+		if (!boundary) {
+			boundary = hasConfig(directory);
+			boundaries.set(directory, boundary);
+		}
+		if (await boundary) return true;
+	}
+	return false;
+}
+
+/**
+ * Whether a folder has a config: one of the config files, or a `package.json` with the `"statefulcss"` key. The file
+ * is never run: its name is enough. A `package.json` that isn't JSON may hold the key, so it counts.
+ */
+async function hasConfig(directory: string): Promise<boolean> {
+	for (const name of configFileNames) {
+		if (await exists(path.join(directory, name))) return true;
+	}
+	let text: string;
 	try {
-		return (await findConfig(file)).file === configFile;
-	} catch (error) {
-		// A config that can't be read, below the project's own, starts another project.
-		if (error instanceof ConfigError) return false;
-		throw error;
+		text = await readFile(path.join(directory, "package.json"), "utf8");
+	} catch {
+		return false;
+	}
+	try {
+		const manifest: unknown = JSON.parse(text);
+		return typeof manifest === "object" && manifest !== null && packageJsonKey in manifest;
+	} catch {
+		return true;
+	}
+}
+
+async function exists(file: string): Promise<boolean> {
+	try {
+		await access(file);
+		return true;
+	} catch {
+		return false;
 	}
 }

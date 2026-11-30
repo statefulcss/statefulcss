@@ -20,7 +20,7 @@ import {
 import { configSchema, defaults, toSettings, type Settings } from "./schema.js";
 
 /** The config files a folder can have, besides a `"statefulcss"` key in its `package.json`. */
-const configFileNames = [
+export const configFileNames = [
 	"statefulcss.config.json",
 	"statefulcss.config.js",
 	"statefulcss.config.mjs",

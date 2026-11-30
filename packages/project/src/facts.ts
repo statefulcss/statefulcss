@@ -13,9 +13,9 @@ export interface Location {
 	readonly endColumn: number;
 }
 
-/** Why a file wasn't read: no parser for its extension, or the parser's message. */
+/** Why a file wasn't read: no parser for its extension, the parser's message, or why it couldn't be opened. */
 export interface NotRead {
-	readonly reason: "no-parser" | "syntax-error";
+	readonly reason: "no-parser" | "syntax-error" | "unreadable";
 	readonly detail: string;
 	readonly at: Location | undefined;
 }
@@ -43,18 +43,33 @@ export interface FileFacts {
  */
 export type Isolation = "none" | "scoped" | "hashed";
 
+/** The root selector as written: `[data-component="card"]` or `.card`. */
+export type RootIdentity =
+	| { readonly kind: "attribute"; readonly value: string }
+	| { readonly kind: "class"; readonly className: string };
+
+/** A rule that styles the component's root itself, with the root as that rule writes it. */
+export interface RootBlock {
+	readonly identity: RootIdentity;
+	/** What the build does to this rule's root selector, from its sheet and its form. */
+	readonly isolation: Isolation;
+	readonly at: Location;
+}
+
 /** One component, as one file writes it. Two components in one file with the same name are one. */
 export interface ComponentFacts {
 	/** What its component variables start with: the `@component` tag, else the attribute's value, else the class in kebab-case. */
 	readonly name: string;
 	readonly nameFrom: "tag" | "attribute" | "class";
-	readonly identity:
-		| { readonly kind: "attribute"; readonly value: string }
-		| { readonly kind: "class"; readonly className: string };
-	/** The least isolated of its blocks: one block that ships as written is enough for its styles to meet others. */
+	readonly identity: RootIdentity;
+	/** The least isolated of its root blocks: one that ships as written is enough for its styles to meet others. */
 	readonly isolation: Isolation;
-	/** Every root block in the file. Empty when the file only styles a component whose root block is elsewhere. */
-	readonly rootBlocks: readonly Location[];
+	/**
+	 * Every rule in the file that styles the root itself, in the file's order. A rule that only names the root on its
+	 * way to a part (`[data-component="card"] [data-part="title"]`, `[data-component="card"]::before`) isn't one. Empty
+	 * when the file only styles a component whose root block is elsewhere.
+	 */
+	readonly rootBlocks: readonly RootBlock[];
 	readonly scopes: readonly { readonly rootKind: "class" | "attribute"; readonly at: Location }[];
 }
 
@@ -63,20 +78,30 @@ export function unreadFacts(path: string, hash: string, notRead: NotRead): FileF
 	return { path, hash, notRead, components: [], unknowns: [] };
 }
 
-/** Copies what the graph needs out of one file's model. `text` is the file's text, which places count in. */
-export function factsOf(model: Model, path: string, hash: string, text: string): FileFacts {
-	const locate = locator(path, text);
-	const byName = new Map<string, { facts: Mutable<ComponentFacts>; first: number }>();
+/**
+ * Copies what the graph needs out of one file's model. `text` is the file's text, which places count in. `embedded`
+ * says the stylesheets sit in a document (`.astro`, `.vue`, `.svelte`, `.html`), whose offsets count a byte order
+ * mark; PostCSS leaves it out of a stylesheet's own.
+ */
+export function factsOf(model: Model, path: string, hash: string, text: string, embedded = false): FileFacts {
+	const locate = locator(path, text, embedded);
+	const byName = new Map<string, Mutable<ComponentFacts>>();
 
 	for (const component of model.components) {
-		const sheet = model.sheets[component.sheet];
-		const isolation: Isolation =
-			sheet?.kind === "scoped"
-				? "scoped"
-				: sheet?.kind === "module" && component.identity.kind === "class"
-					? "hashed"
-					: "none";
-		const rootBlocks = component.rootBlocks.map((block) => locate.position(block.at));
+		const kind = model.sheets[component.sheet]?.kind;
+		const isolationOf = (identity: Identity): Isolation =>
+			kind === "scoped" ? "scoped" : kind === "module" && identity.kind === "class" ? "hashed" : "none";
+		// The rules whose subject is the root: the root element's blocks.
+		const rootRules = new Set(
+			model.blocks.filter((block) => block.element === component.root).map((block) => block.node),
+		);
+		const rootBlocks = component.rootBlocks
+			.filter((identity) => rootRules.has(identity.at.node))
+			.map((identity) => ({
+				identity: identityOf(identity),
+				isolation: isolationOf(identity),
+				at: locate.position(identity.at),
+			}));
 		const scopes = component.scopes.flatMap((id) => {
 			const scope = model.scopes[id];
 			if (!scope?.rootKind) return [];
@@ -87,32 +112,35 @@ export function factsOf(model: Model, path: string, hash: string, text: string):
 				},
 			];
 		});
-		const existing = byName.get(component.name);
-		if (existing) {
-			const facts = existing.facts;
-			facts.isolation = leastIsolated(facts.isolation, isolation);
+		const facts = byName.get(component.name);
+		if (facts) {
 			facts.rootBlocks = [...facts.rootBlocks, ...rootBlocks];
 			facts.scopes = [...facts.scopes, ...scopes];
 			continue;
 		}
 		byName.set(component.name, {
-			first: byName.size,
-			facts: {
-				name: component.name,
-				nameFrom: component.nameFrom,
-				identity: identityOf(component.identity),
-				isolation,
-				rootBlocks,
-				scopes,
-			},
+			name: component.name,
+			nameFrom: component.nameFrom,
+			identity: identityOf(component.identity),
+			isolation: isolationOf(component.identity),
+			rootBlocks,
+			scopes,
 		});
 	}
 
-	const components = [...byName.values()].map(({ facts }) => ({
-		...facts,
-		rootBlocks: [...facts.rootBlocks].sort(byPlace),
-		scopes: [...facts.scopes].sort((a, b) => byPlace(a.at, b.at)),
-	}));
+	const components = [...byName.values()].map((facts) => {
+		const rootBlocks = [...facts.rootBlocks].sort((a, b) => byPlace(a.at, b.at));
+		return {
+			...facts,
+			// With root blocks, the least isolated of them; with none, how the file's own sheet would ship it.
+			isolation: rootBlocks.reduce<Isolation>(
+				(least, block) => leastIsolated(least, block.isolation),
+				rootBlocks[0]?.isolation ?? facts.isolation,
+			),
+			rootBlocks,
+			scopes: [...facts.scopes].sort((a, b) => byPlace(a.at, b.at)),
+		};
+	});
 	const unknowns = model.unknowns.map((unknown) => ({
 		reason: unknown.reason,
 		detail: unknown.detail,
@@ -123,7 +151,7 @@ export function factsOf(model: Model, path: string, hash: string, text: string):
 
 type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
 
-function identityOf(identity: Identity): ComponentFacts["identity"] {
+function identityOf(identity: Identity): RootIdentity {
 	return identity.kind === "class"
 		? { kind: "class", className: identity.className }
 		: { kind: "attribute", value: identity.value };
@@ -140,11 +168,14 @@ function byPlace(a: Location, b: Location): number {
 }
 
 /** Turns PostCSS's places into lines and columns of the file. */
-export function locator(path: string, text: string) {
-	// PostCSS counts offsets in the text after a byte order mark.
-	const body = text.startsWith("﻿") ? text.slice(1) : text;
-	const lineStarts = [0];
-	for (let at = body.indexOf("\n"); at >= 0; at = body.indexOf("\n", at + 1)) lineStarts.push(at + 1);
+export function locator(path: string, text: string, embedded = false) {
+	// PostCSS counts a stylesheet's offsets after a byte order mark; postcss-html counts a document's with it. An
+	// editor's columns never count it.
+	const bom = text.startsWith("\uFEFF");
+	const body = bom && !embedded ? text.slice(1) : text;
+	// A line ends at `\r\n`, `\n` or a lone `\r`, as editors count them.
+	const lineStarts = [bom && embedded ? 1 : 0];
+	for (const match of body.matchAll(/\r\n|\r|\n/g)) lineStarts.push(match.index + match[0].length);
 
 	const lineAndColumn = (offset: number): { line: number; column: number } => {
 		let low = 0;
@@ -190,5 +221,5 @@ export function locator(path: string, text: string) {
 			: node(at.node);
 	};
 
-	return { node, position };
+	return { node, position, range: fromOffsets };
 }

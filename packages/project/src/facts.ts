@@ -164,8 +164,10 @@ function rootIsSubject(at: Position): boolean {
 	try {
 		parser((selectors) => {
 			selectors.walk((node) => {
-				if (node.sourceIndex === at.index && (node.type === "attribute" || node.type === "class"))
-					found = node;
+				if (node.sourceIndex !== at.index) return;
+				// SCSS writes a root by suffix, `&-title` inside `.card`: the `&` is where it starts.
+				if (node.type === "attribute" || node.type === "class") found = node;
+				else if (node.type === "nesting") found ??= node;
 			});
 		}).processSync(at.node.selector);
 	} catch {

@@ -1,7 +1,8 @@
 // Reading the markup around a component's `<style>` blocks, just enough to tell which blocks are stylesheets. Every
-// change made to the text keeps its length, so places in the file don't move.
+// change made to the text keeps its length, so places in the file don't move. Nothing here parses JavaScript: a
+// mistake on one line of markup can't spread to the rest of the file.
 
-/** A tag's attribute, with where it's written in the file. */
+/** A tag's attribute, with where its value is written in the file. */
 interface Attribute {
 	readonly name: string;
 	/** The value as written, quotes included; undefined for an attribute with no value. */
@@ -17,25 +18,14 @@ export interface Tag {
 	readonly attributes: readonly Attribute[];
 }
 
-/** Where a document's comments, scripts and style blocks are: their text isn't markup. */
-export function rawTextRanges(text: string): [number, number][] {
-	const ranges: [number, number][] = [];
-	for (const match of text.matchAll(
-		/<!--[\s\S]*?(?:-->|$)|<(script|style)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,
-	)) {
-		ranges.push([match.index, match.index + match[0].length]);
-	}
-	return ranges;
-}
-
-const inside = (ranges: readonly [number, number][], offset: number): boolean =>
-	ranges.some(([from, to]) => offset >= from && offset < to);
+/** Elements whose content is text, not markup. */
+const rawTextElements = new Set(["script", "style", "textarea", "title"]);
 
 /**
  * Reads a start tag at `start` (its `<`). Attribute values may be quoted, or `{…}` expressions in Astro and Svelte.
  * Undefined when the tag never ends.
  */
-export function readTag(text: string, start: number, expressions: boolean): Tag | undefined {
+function readTag(text: string, start: number, expressions: boolean): Tag | undefined {
 	const name = /^<([a-z][^\s/>]*)/i.exec(text.slice(start, start + 200))?.[1];
 	if (!name) return undefined;
 	const attributes: Attribute[] = [];
@@ -47,7 +37,7 @@ export function readTag(text: string, start: number, expressions: boolean): Tag 
 		if (character === "") return undefined;
 		if (expressions && character === "{") {
 			// A spread or shorthand attribute: `{...props}`.
-			const end = scanCode(text, at + 1, "}", []);
+			const end = braceEnd(text, at);
 			if (end === undefined) return undefined;
 			at = end;
 			continue;
@@ -68,7 +58,7 @@ export function readTag(text: string, start: number, expressions: boolean): Tag 
 			if (end < 0) return undefined;
 			at = end + 1;
 		} else if (expressions && quote === "{") {
-			const end = scanCode(text, at + 1, "}", []);
+			const end = braceEnd(text, at);
 			if (end === undefined) return undefined;
 			at = end;
 		} else {
@@ -79,18 +69,56 @@ export function readTag(text: string, start: number, expressions: boolean): Tag 
 	return undefined;
 }
 
-/** Every start tag of the markup, outside comments, scripts and style blocks' text. */
+/** Just after the `}` that closes the `{` at `from`, counting nested braces. Strings were blanked before. */
+function braceEnd(text: string, from: number): number | undefined {
+	let depth = 0;
+	for (let at = from; at < text.length; at++) {
+		const character = text.charAt(at);
+		if (character === "{") depth++;
+		else if (character === "}" && --depth === 0) return at + 1;
+	}
+	return undefined;
+}
+
+/**
+ * Every start tag of the markup, read one after another: Astro's frontmatter, comments, and the text of scripts,
+ * style blocks, textareas and titles are skipped, and so is a tag written inside another tag's attribute value.
+ */
 export function markupTags(text: string, expressions: boolean): Tag[] {
-	const raw = rawTextRanges(text);
 	const tags: Tag[] = [];
-	for (const match of text.matchAll(/<[a-z]/gi)) {
-		const start = match.index;
-		// A raw-text element's own start tag is markup; what follows it isn't.
-		if (raw.some(([from, to]) => start > from && start < to)) continue;
-		const tag = readTag(text, start, expressions);
-		if (tag) tags.push(tag);
+	const lower = text.toLowerCase();
+	let at = expressions ? frontmatterEnd(text) : 0;
+	while (at < text.length) {
+		const next = text.indexOf("<", at);
+		if (next < 0) break;
+		if (text.startsWith("<!--", next)) {
+			const end = text.indexOf("-->", next + 4);
+			if (end < 0) break;
+			at = end + 3;
+			continue;
+		}
+		const tag = /[a-z]/i.test(text.charAt(next + 1)) ? readTag(text, next, expressions) : undefined;
+		if (!tag) {
+			at = next + 1;
+			continue;
+		}
+		tags.push(tag);
+		at = tag.end;
+		if (rawTextElements.has(tag.name)) {
+			const close = lower.indexOf(`</${tag.name}`, at);
+			if (close < 0) break;
+			at = close;
+		}
 	}
 	return tags;
+}
+
+/** Where an Astro file's frontmatter ends: its code is no markup. */
+function frontmatterEnd(text: string): number {
+	const start = /^\s*---\r?\n/.exec(text);
+	if (!start) return 0;
+	const end = text.indexOf("\n---", start[0].length - 1);
+	return end < 0 ? 0 : end + 4;
 }
 
 /** Blanks the value of every `style` attribute in the markup. Each keeps its quotes and its length. */
@@ -108,168 +136,71 @@ export function withoutInlineStyles(text: string, expressions: boolean): string 
 }
 
 /**
- * The JavaScript strings and template literals in an Astro or Svelte file's markup expressions, and in its
- * frontmatter. A `<style>` written inside one is text, not a stylesheet. JSX inside an expression is markup: its
- * text may hold any quote.
+ * Blanks every `<` inside a JavaScript string in an Astro or Svelte file's markup, so `{'<style>…</style>'}`,
+ * `{'<!--'}` or `{'<script>'}` shown as text can't open a block. A string counts when its quote follows JavaScript
+ * punctuation (`{ ( = , : ? [`) and it closes on the same line; a template literal runs to the line's last backtick.
+ * `It's` in text is no string, and one line can't change how another is read.
  */
-export function codeStrings(text: string): [number, number][] {
-	const strings: [number, number][] = [];
-	let at = 0;
-	const frontmatter = /^\s*---\r?\n/.exec(text);
-	if (frontmatter) {
-		const end = text.indexOf("\n---", frontmatter[0].length - 1);
-		if (end < 0) return strings;
-		scanCode(text.slice(0, end), frontmatter[0].length, undefined, strings);
-		at = end + 4;
-	}
-	const raw = rawTextRanges(text);
-	while (at < text.length) {
-		const range = raw.find(([from]) => from === at);
-		if (range) {
-			at = range[1];
-		} else if (text.charAt(at) === "{") {
-			const end = scanCode(text, at + 1, "}", strings);
-			if (end === undefined) return strings;
-			at = end;
-		} else if (text.charAt(at) === "<" && /[a-z]/i.test(text.charAt(at + 1))) {
-			const tag = readTag(text, at, true);
-			if (!tag) return strings;
-			// Strings in attribute expressions: `title={'<style>'}`.
-			for (const attribute of tag.attributes) {
-				if (attribute.value?.startsWith("{")) scanCode(text, attribute.valueStart + 1, "}", strings);
-			}
-			at = tag.end;
-		} else at++;
-	}
-	return strings;
-}
-
-/**
- * Reads JavaScript from `at` to the `close` character, recording its string and template literals. Undefined when
- * it never closes. JSX elements inside are read as markup.
- */
-function scanCode(
-	text: string,
-	from: number,
-	close: string | undefined,
-	strings: [number, number][],
-): number | undefined {
-	let at = from;
-	while (at < text.length) {
-		const character = text.charAt(at);
-		if (character === close) return at + 1;
-		if (character === "{" || character === "(" || character === "[") {
-			const end = scanCode(text, at + 1, character === "{" ? "}" : character === "(" ? ")" : "]", strings);
-			if (end === undefined) return undefined;
-			at = end;
-		} else if (character === '"' || character === "'") {
-			let end = at + 1;
-			while (end < text.length && text.charAt(end) !== character && text.charAt(end) !== "\n") {
-				end += text.charAt(end) === "\\" ? 2 : 1;
-			}
-			strings.push([at, end + 1]);
-			at = end + 1;
-		} else if (character === "`") {
-			const end = scanTemplate(text, at + 1, strings);
-			if (end === undefined) return undefined;
-			strings.push([at, end]);
-			at = end;
-		} else if (text.startsWith("//", at)) {
-			const end = text.indexOf("\n", at);
-			at = end < 0 ? text.length : end + 1;
-		} else if (text.startsWith("/*", at)) {
-			const end = text.indexOf("*/", at + 2);
-			at = end < 0 ? text.length : end + 2;
-		} else if (character === "<" && /[a-z]/i.test(text.charAt(at + 1)) && startsJsx(text, at)) {
-			const end = scanJsx(text, at, strings);
-			if (end === undefined) return undefined;
-			at = end;
-		} else at++;
-	}
-	return close === undefined ? at : undefined;
-}
-
-/** Just after a template literal's closing backtick, reading each `${…}` as code. */
-function scanTemplate(text: string, from: number, strings: [number, number][]): number | undefined {
-	let at = from;
-	while (at < text.length) {
-		const character = text.charAt(at);
-		if (character === "\\") at += 2;
-		else if (character === "`") return at + 1;
-		else if (text.startsWith("${", at)) {
-			const end = scanCode(text, at + 2, "}", strings);
-			if (end === undefined) return undefined;
-			at = end;
-		} else at++;
-	}
-	return undefined;
-}
-
-/** A `<` starts JSX where an expression can start: after an operator or an opening bracket, not after a value. */
-function startsJsx(text: string, at: number): boolean {
-	const before = text.slice(0, at).trimEnd();
-	return before === "" || /(?:[(,=:?&|!{[;>]|\breturn)$/.test(before);
-}
-
-/** Just after a JSX element: its tag, its children (text, nested elements, `{…}`) and its closing tag. */
-function scanJsx(text: string, from: number, strings: [number, number][]): number | undefined {
-	const tag = readTag(text, from, true);
-	if (!tag) return undefined;
-	for (const attribute of tag.attributes) {
-		if (attribute.value?.startsWith("{")) scanCode(text, attribute.valueStart + 1, "}", strings);
-	}
-	if (text.charAt(tag.end - 2) === "/") return tag.end;
-	let at = tag.end;
-	while (at < text.length) {
-		if (text.startsWith("</", at)) {
-			const end = text.indexOf(">", at);
-			return end < 0 ? undefined : end + 1;
+function withoutTagsInStrings(text: string): string {
+	return text.replace(/[^\n]+/g, (line) => {
+		let result = line;
+		for (const match of line.matchAll(/[{(=,:?[]\s*(["'`])/g)) {
+			const quote = match[1] ?? "";
+			const open = match.index + match[0].length - 1;
+			const close = quote === "`" ? line.lastIndexOf("`") : closingQuote(line, open, quote);
+			if (close <= open) continue;
+			result = `${result.slice(0, open)}${result.slice(open, close).replace(/</g, " ")}${result.slice(close)}`;
 		}
-		const character = text.charAt(at);
-		if (character === "{") {
-			const end = scanCode(text, at + 1, "}", strings);
-			if (end === undefined) return undefined;
-			at = end;
-		} else if (character === "<" && /[a-z]/i.test(text.charAt(at + 1))) {
-			const end = scanJsx(text, at, strings);
-			if (end === undefined) return undefined;
-			at = end;
-		} else at++;
+		return result;
+	});
+}
+
+/** Where a quoted string that opens at `open` closes on its line, past escaped quotes; -1 when it doesn't. */
+function closingQuote(line: string, open: number, quote: string): number {
+	for (let at = open + 1; at < line.length; at++) {
+		if (line.charAt(at) === "\\") at++;
+		else if (line.charAt(at) === quote) return at;
+	}
+	return -1;
+}
+
+/** The language a `<style>` tag names: `lang="scss"`, or the legacy `type="text/scss"`. */
+function languageOf(tag: Tag): { readonly start: number; readonly name: string } | undefined {
+	for (const attribute of tag.attributes) {
+		const value = attribute.value;
+		if (!value) continue;
+		const quoted = /^["']/.test(value) ? 1 : 0;
+		const inner = value.slice(quoted, value.length - quoted);
+		if (attribute.name === "lang") return { start: attribute.valueStart + quoted, name: inner };
+		const type = /^text\//i.exec(inner);
+		if (attribute.name === "type" && type) {
+			return { start: attribute.valueStart + quoted + type[0].length, name: inner.slice(type[0].length) };
+		}
 	}
 	return undefined;
 }
 
 /**
- * The text a parser of `<style>` blocks should see: a `<style>` written inside a JavaScript string is hidden (its
- * `<` becomes a space), and a block in a language with no parser here gets a blank `lang`, so nothing tries to load
- * one. `parsed` names the languages with a parser.
+ * The text a parser of `<style>` blocks should see: in Astro and Svelte, tags shown as text inside JavaScript
+ * strings are hidden, and every block in a language with no parser here gets a blank language, so nothing tries to
+ * load one. `parsed` names the languages with a parser.
  */
 export function stylesheetText(text: string, expressions: boolean, parsed: ReadonlySet<string>): string {
-	let result = text;
-	if (expressions) {
-		const strings = codeStrings(text);
-		for (const match of text.matchAll(/<style\b/gi)) {
-			if (inside(strings, match.index))
-				result = `${result.slice(0, match.index)} ${result.slice(match.index + 1)}`;
-		}
-	}
+	let result = expressions ? withoutTagsInStrings(text) : text;
 	for (const tag of markupTags(result, expressions)) {
 		if (tag.name !== "style") continue;
-		const lang = tag.attributes.find((attribute) => attribute.name === "lang");
-		const value = lang?.value;
-		if (!lang || !value) continue;
-		const name = value.replace(/^["']|["']$/g, "").toLowerCase();
-		if (parsed.has(name)) continue;
-		const start = lang.valueStart + (/^["']/.test(value) ? 1 : 0);
-		const length = name.length;
-		result = `${result.slice(0, start)}${"_".repeat(length)}${result.slice(start + length)}`;
+		const language = languageOf(tag);
+		if (!language || parsed.has(language.name.toLowerCase())) continue;
+		const { start, name } = language;
+		result = `${result.slice(0, start)}${"_".repeat(name.length)}${result.slice(start + name.length)}`;
 	}
 	return result;
 }
 
 /**
- * The `<style lang="…">` blocks of a document that gave no stylesheet: their language has no parser here. `read`
- * holds where each parsed block's tag starts. A tag with `src` is read from its own file.
+ * The `<style lang="…">` blocks of a document that gave no stylesheet: their language has no parser here. `seen` is
+ * the text the parser saw, `read` holds where each parsed block's tag starts. A tag with `src` is read from its own
+ * file.
  */
 export function unreadStyleBlocks(
 	original: string,
@@ -281,11 +212,10 @@ export function unreadStyleBlocks(
 	for (const tag of markupTags(seen, expressions)) {
 		if (tag.name !== "style" || read.has(tag.start)) continue;
 		if (tag.attributes.some((attribute) => attribute.name === "src")) continue;
-		const lang = tag.attributes.find((attribute) => attribute.name === "lang");
-		if (!lang?.value) continue;
+		const language = languageOf(tag);
+		if (!language) continue;
 		// The language as written: the text the parser saw may have it blanked.
-		const written = original.slice(lang.valueStart, lang.valueStart + lang.value.length);
-		const name = written.replace(/^["']|["']$/g, "").toLowerCase();
+		const name = original.slice(language.start, language.start + language.name.length).toLowerCase();
 		if (name === "css" || name === "postcss") continue;
 		skipped.push({ lang: name, offset: tag.start });
 	}

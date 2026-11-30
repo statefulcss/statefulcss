@@ -129,3 +129,66 @@ describe("globs", () => {
 		await expect(clashes(folder)).resolves.toEqual([["b.css:1", "src/a.css:1"]]);
 	});
 });
+
+describe("markup that only looks like a block", () => {
+	it.each([
+		["Card.vue", `<template><CodeSample code='<style lang="scss">.example {}</style>' /></template>\n`],
+		["Page.astro", `<CodeSample code='<style lang="scss">.example {}</style>' />\n`],
+		["Page.svelte", `<CodeSample code='<style lang="scss">.example {}</style>' />\n`],
+		["Page.astro", `---\n// Example: <style lang="scss">\n---\n<p>Hello</p>\n`],
+		["Card.vue", `<template><textarea><style lang="scss">.x {}</style></textarea></template>\n`],
+	])("isn't listed as an unread block (%s: %s)", async (file, text) => {
+		expect((await read(file, text)).unknowns).toEqual([]);
+	});
+
+	it("doesn't stop inline styles from being blanked", async () => {
+		const vue = `<template>\n\t<CodeSample code="<style>" />\n\t<div style="this is invalid"></div>\n</template>\n<style>\n${card}\n</style>\n`;
+		await expect(clashes(await withCard({ "Card.vue": vue }))).resolves.toEqual([["Card.vue:6", "b.css:1"]]);
+	});
+});
+
+describe("expressions in Astro and Svelte markup", () => {
+	it.each([
+		`{true && <>Music of the '90s</>} <style is:global>${card}</style>\n`,
+		`{true ? <>It's on</> : \`a ' b\`}\n<style is:global>\n${card}\n</style>\n{true ? \`c\` : \`d\`}\n`,
+		`<h1>{title.replace(/\`/g, "")}</h1>\n<style is:global>\n${card}\n</style>\n<p>Run \`statefulcss check\` in CI.</p>\n`,
+		`<p>{title.replace(/'/g, "")}</p> <style is:global>${card}</style>\n`,
+		`<p>Comments start with {'<!--'} in HTML.</p>\n<style is:global>\n${card}\n</style>\n`,
+		`<p>Scripts start with {'<script>'} in HTML.</p>\n<style is:global>\n${card}\n</style>\n`,
+	])("don't hide the stylesheet after %s", async (page) => {
+		const [clash] = await clashes(await withCard({ "Page.astro": page }));
+		expect(clash?.[1]).toBe("b.css:1");
+	});
+
+	it.each([
+		`{/}/.test(x) ? '<style>${card}</style>' : ''}\n`,
+		`{items.map(<T>(x: T) => x)}\n{'<style>${card}</style>'}\n`,
+		`{show && <br>}\n{'<style>${card}</style>'}\n`,
+	])("hide a <style> in a string after %s", async (page) => {
+		await expect(clashes(await withCard({ "Page.astro": page }))).resolves.toEqual([]);
+	});
+});
+
+describe("<style type> blocks", () => {
+	it("are treated as <style lang>", () => {
+		const text = `<style type="text/scss">a {}</style>`;
+		const seen = stylesheetText(text, false, new Set(["css"]));
+		expect(seen).toBe(`<style type="text/____">a {}</style>`);
+		expect(unreadStyleBlocks(text, seen, false, new Set())).toEqual([{ lang: "scss", offset: 0 }]);
+	});
+});
+
+describe("SCSS", () => {
+	it("reads a root written by suffix, `&-title` inside `.card`, as a root block", async () => {
+		const folder = await withCard({
+			"statefulcss.config.json": '{ "componentRoot": "class" }',
+			"a.scss": ".card {\n  &-title {\n    color: red;\n  }\n}\n",
+			"c.css": ".card-title { color: blue; }\n",
+		});
+		// The `.card` beside the project's `[data-component="card"]` is a warning: same name, other selector.
+		await expect(clashes(folder)).resolves.toEqual([
+			["a.scss:1", "b.css:1"],
+			["a.scss:2", "c.css:1"],
+		]);
+	});
+});

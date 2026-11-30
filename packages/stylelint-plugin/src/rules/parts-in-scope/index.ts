@@ -5,7 +5,7 @@
 import type { Settings } from "@statefulcss/config";
 import type { Block, Component, Condition, Element, Model, Position, Scope, Step } from "@statefulcss/core";
 
-import { rootInFile, unknownOutsideBlocks } from "../root-block.js";
+import { placesOf, rootInFile, splitBefore, unknownOutsideBlocks } from "../root-block.js";
 import { defineRule, type Finding } from "../rule.js";
 
 const messages = {
@@ -62,6 +62,8 @@ const messages = {
 		`Unexpected scope of "${root}" before its root block. Move it after the root block.`,
 	rootElsewhere: (name: string) =>
 		`Style the parts of "${name}" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
+	split: (name: string, line: string) =>
+		`The "${name}" component is styled in both the scoped and the global CSS of this file, first at line ${line}. Keep it in one.`,
 	nestingChild: () =>
 		`Expected ":scope >" instead of "& >" inside a scope. Change it by hand, then check which rules it now beats.`,
 	nestingDescendant: () =>
@@ -111,6 +113,7 @@ export default defineRule<Record<never, never>, Key>({
 		const siblings = checkPlacementPaths(model, report);
 		checkReferences(model, settings, [...siblings, ...placed], report);
 		checkScopes(model, settings, report);
+		checkSplits(model, report);
 		checkBlocksInScopes(model, report);
 		return findings;
 	},
@@ -598,6 +601,21 @@ function checkScopes(model: Model, settings: Settings, report: Report): void {
 			report({ message: "globalLimit", args: [limit, root, expected], at: limitAt });
 		else report({ message: "limit", args: [limit, root, expected], at: limitAt });
 		if (scope.afterRootBlock === false) report({ message: "beforeRootBlock", args: [root], at });
+	}
+}
+
+/**
+ * Every component styled in both the scoped and the global CSS of its file: a Vue file's `<style scoped>` and plain
+ * `<style>`, an Astro file's `<style>` and `<style is:global>`. The two merge in the browser, the scoped CSS winning
+ * or the order deciding, and the rules can't check the component whole. Reported once, where the second kind starts.
+ */
+function checkSplits(model: Model, report: Report): void {
+	for (const component of model.components) {
+		const first = splitBefore(model, component);
+		const own = first && placesOf(model, component)[0];
+		if (!first || !own) continue;
+		const at = "index" in own.at ? own.at : paramsOf(own.at);
+		report({ message: "split", args: [component.name, String(first.line)], at });
 	}
 }
 

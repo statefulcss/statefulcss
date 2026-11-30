@@ -7,7 +7,8 @@ Severity: error, and a warning for the two placement checks. Fixable: no.
 ## Checks
 
 - A `[data-part]` selector appears only inside its component's scope.
-- The scope is in the file that holds the component's root block. A scope for a component whose root block is in another file (`@scope ([data-component="tabs"]) to ([data-component])` alone) is reported. What another file wants to style there is either a component of its own, placed in a slot, or something the component exposes through its component variables. A Vue file's plain `<style>` and its `<style scoped>` are one file, so the root block may be in either. Syntax the rule can't read outside any block (`@include tabs-root;`, or a rule whose selector it can't read) may write the root block, so the scope isn't reported then. An `@include` inside the scope can't, so it excuses nothing.
+- A component lives in one kind of CSS in its file: scoped or global. A file may hold both, like a Vue file's `<style scoped>` and plain `<style>`, or an Astro file's `<style>` and `<style is:global>`. One component styled in both (its root block in one, and its scope or another root block in the other) is reported where the second kind starts, naming the line of the first. The two merge in the browser: the scoped CSS wins in Vue, and the order decides in Astro. Two `<style scoped>` blocks are one kind, and a CSS Module's classes are its own, so neither is reported.
+- The scope is in the file that holds the component's root block. A scope for a component whose root block is in another file (`@scope ([data-component="tabs"]) to ([data-component])` alone) is reported. What another file wants to style there is either a component of its own, placed in a slot, or something the component exposes through its component variables. A Vue file's plain `<style>` and its `<style scoped>` are one file, and so are an Astro file's `<style>` and `<style is:global>`. Syntax the rule can't read outside any block (`@include tabs-root;`, or a rule whose selector it can't read) may write the root block, so the scope isn't reported then. An `@include` inside the scope can't, so it excuses nothing.
 - The root block and the scope name the component in the form the `componentRoot` setting chooses: `[data-component="name"]` by default, or a class (`.name`) where the project chooses `"class"`, as CSS Modules needs. A root written in the other form is reported once for each place it's written, with the other form suggested from the component's name: the `@component` tag, else the attribute's value, else the class in kebab-case. A class written beside the attribute with the component's own name (`[data-component="tabs"].tabs`) is reported as the class to remove. A different class there (`[data-component="card"].is-open`) is a condition, so it's left alone, and so is a class inside a function (`[data-component="tabs"]:where(.tabs)`), which can't be removed on its own. Only an attribute at the compound's own level counts: inside `:not()` it's excluded, and inside `:is()` it's one alternative. The root carries `data-component` in the markup either way, because the scope's limit stops at it.
 - A part selected with no component is reported too, on its own (`[data-part="title"]`) or from a global element (`main [data-part="title"]`, `@scope (main) { [data-part="title"] { … } }`): it reaches into every component that has a part of that name.
 - A scope with no component (`main { @scope (section) { … } }`) is outside the rule, and so are a utility, `:deep()` and `:global()`.
@@ -184,6 +185,44 @@ Fixed, in the file that holds the root block. To change it from another file, pl
 		gap: 0.5rem;
 	}
 }
+```
+
+### A component in both the scoped and the global CSS of its file
+
+The two merge in the browser, and which one wins depends on the framework. The rules can't check the component whole either.
+
+Reported, in an Astro file: the scope moved to the global block to write its limit without `:global()`.
+
+```astro
+<style>
+	[data-component="tabs"] {
+		display: grid;
+	}
+</style>
+
+<style is:global>
+	@scope ([data-component="tabs"]) to ([data-component]) {
+		[data-part="list"] {
+			gap: 0.5rem;
+		}
+	}
+</style>
+```
+
+Fixed: both in the scoped `<style>`, with the limit Astro needs there.
+
+```astro
+<style>
+	[data-component="tabs"] {
+		display: grid;
+	}
+
+	@scope ([data-component="tabs"]) to (:global([data-component])) {
+		[data-part="list"] {
+			gap: 0.5rem;
+		}
+	}
+</style>
 ```
 
 ### A limit that stops at any class

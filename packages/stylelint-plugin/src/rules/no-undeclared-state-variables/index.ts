@@ -6,7 +6,7 @@ import type { Block, Component, Declaration, Element, Id, Model, Read, Variable 
 
 import { listOf, nameOf } from "../names.js";
 import { ownershipOf, type Ownership } from "../ownership.js";
-import { rootBlockInOtherSheet, styledInOtherSheet, unknownOutsideBlocks } from "../root-block.js";
+import { rootBlockInSameKind, styledInSameKind, unknownOutsideBlocks } from "../root-block.js";
 import { defineRule, type Finding } from "../rule.js";
 
 const messages = {
@@ -385,19 +385,19 @@ function componentHasUnknown(context: Context, element: Element): boolean {
 }
 
 /**
- * Whether the component's root block may be in the file but not where the model shows it: in another sheet of the file
- * (a Vue file's plain `<style>` beside its `<style scoped>`), or perhaps in syntax core can't read outside any block. What
+ * Whether the component's root block may be in the file but not where the model shows it: in another sheet of the same
+ * kind (two Vue `<style scoped>` blocks), or perhaps in syntax core can't read outside any block. What
  * the root declares can't be checked here. A root block in another file is no excuse: parts are styled only in the
  * file that holds it, and `parts-in-scope` reports a scope without it.
  */
 function rootUnseen(context: Context, component: Component): boolean {
-	if (rootBlockInOtherSheet(context.model, component)) return true;
+	if (rootBlockInSameKind(context.model, component)) return true;
 	return !component.hasRootBlock && context.unknownOutsideBlocks;
 }
 
 /**
  * Whether the elements a variable is for are styled where the model shows them. Parts are styled only in the file
- * that holds the root block, so they are, unless another sheet of the file styles the component, or syntax core can't read
+ * that holds the root block, so they are, unless another sheet of the same kind styles the component, or syntax core can't read
  * outside any block may. A variable named only for the root's own pseudo-elements is always in view: the root block
  * styles them.
  */
@@ -405,7 +405,7 @@ function partsInView(context: Context, element: Element, variable: Variable): bo
 	const { model, ownership } = context;
 	const component = ownership.component(element);
 	if (!component) return true;
-	if (styledInOtherSheet(model, component)) return false;
+	if (styledInSameKind(model, component)) return false;
 	if (component.scopes.length > 0) return true;
 	const forOwnPseudoElements =
 		variable.namedFor.length > 0 &&

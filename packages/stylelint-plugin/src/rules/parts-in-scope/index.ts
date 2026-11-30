@@ -5,7 +5,7 @@
 import type { Settings } from "@statefulcss/config";
 import type { Block, Component, Condition, Element, Model, Position, Scope, Step } from "@statefulcss/core";
 
-import { placesOf, rootInFile, splitBefore, unknownOutsideBlocks } from "../root-block.js";
+import { placesOf, rootInFile, scopeRootOf, splitBefore, unknownOutsideBlocks } from "../root-block.js";
 import { defineRule, type Finding } from "../rule.js";
 
 const messages = {
@@ -606,15 +606,16 @@ function checkScopes(model: Model, settings: Settings, report: Report): void {
 
 /**
  * Every component styled in both the scoped and the global CSS of its file: a Vue file's `<style scoped>` and plain
- * `<style>`, an Astro file's `<style>` and `<style is:global>`, a Svelte `<style>`'s scoped rules and its `:global`. The two merge in the browser, the scoped CSS winning
- * or the order deciding, and the rules can't check the component whole. Reported once, where the second kind starts.
+ * `<style>`, an Astro file's `<style>` and `<style is:global>`, a Svelte `<style>`'s scoped rules and its `:global`.
+ * The two merge in the browser, the scoped CSS winning or the order deciding, and the rules can't check the component
+ * whole. Reported once, where the second kind starts.
  */
 function checkSplits(model: Model, report: Report): void {
 	for (const component of model.components) {
 		const first = splitBefore(model, component);
 		const own = first && placesOf(model, component)[0];
 		if (!first || !own) continue;
-		const at = "index" in own.at ? own.at : paramsOf(own.at);
+		const at = "index" in own.at ? own.at : scopeRootOf(own.at);
 		report({ message: "split", args: [component.name, String(first.line)], at });
 	}
 }

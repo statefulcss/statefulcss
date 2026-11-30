@@ -3,7 +3,7 @@
 // `<style scoped>` blocks are one sheet and its plain `<style>` blocks another, each with its own components, and a
 // Svelte `<style>`'s `:global` CSS is a sheet beside its scoped rules. A component lives in one kind of CSS, so one
 // styled in both is reported.
-import type { Component, Model, Position, Scope } from "@statefulcss/core";
+import { type Component, type Model, type Position, type Scope, writtenRange } from "@statefulcss/core";
 import type { AtRule, Node } from "postcss";
 
 /** Whether a sheet names the component's root outside its scope: its root block, or a rule that starts from it. */
@@ -44,18 +44,32 @@ export type Place = { readonly at: Position | Scope; readonly line: number; read
 
 export function placesOf(model: Model, component: Component): Place[] {
 	const places: Place[] = [
-		...component.rootBlocks.map((identity) => place(identity.at, identity.at.node, identity.at.index)),
+		...component.rootBlocks.map((identity) => place(identity.at, identity.at)),
 		...component.scopes.flatMap((id) => {
 			const scope = model.scopes[id];
-			return scope ? [place(scope, scope.node, 0)] : [];
+			return scope ? [place(scope, scopeRootOf(scope))] : [];
 		}),
 	];
 	return places.sort((a, b) => a.line - b.line || a.column - b.column);
 }
 
-/** Where the root is named: in a selector list (`.card,\n.tabs`), not where the rule starts. */
-function place(at: Position | Scope, node: Node, index: number): Place {
-	const { line, column } = node.positionBy({ index });
+/** A scope's root in its parameters, `[data-component="tabs"]` in `@scope (\n  [data-component="tabs"]\n)`. */
+export function scopeRootOf(scope: Scope): Position {
+	const { node, root } = scope;
+	const index = root ? node.params.indexOf(root) : -1;
+	return index < 0
+		? { node, index: 0, endIndex: node.params.length }
+		: { node, index, endIndex: index + (root?.length ?? 0) };
+}
+
+/**
+ * Where the root is named: in a selector list (`.card,\n.tabs`), not where the rule starts, and past a comment
+ * PostCSS left out of the selector it reads.
+ */
+function place(at: Position | Scope, written: Position): Place {
+	const range = writtenRange(written);
+	const index = range?.index ?? (written.node.type === "rule" ? written.index : 0);
+	const { line, column } = written.node.positionBy({ index });
 	return { at, line, column };
 }
 

@@ -726,6 +726,48 @@ describe("recommended in Astro and Svelte components", () => {
 		});
 	});
 
+	it("places a Svelte split at the root as written, and leaves a scoped root under a :global() ancestor alone", async () => {
+		const svelte = (css: string) => `<div data-component="tabs"></div>\n<style>\n${css}\n</style>\n`;
+		const splits = async (css: string) => {
+			const file = path.join(project(), "src", "Tabs.svelte");
+			writeFileSync(file, svelte(css));
+			const { results } = await stylelint.lint({
+				files: [file],
+				config: components,
+				cwd: project(),
+				configBasedir: project(),
+			});
+			return (results[0]?.warnings ?? [])
+				.filter((warning) => warning.text.includes("styled in both"))
+				.map(({ text, line, column }) => `${line}:${column} ${/first at line (\d+)/.exec(text)?.[1] ?? ""}`);
+		};
+		// A multiline scope: the root's own line, first half or second.
+		expect(
+			await splits(`@scope (
+  [data-component="tabs"]
+) to ([data-component]) { [data-part="tab"] { margin: 0; } }
+:global([data-component="tabs"]) { display: grid; }`),
+		).toEqual(["6:9 4"]);
+		expect(
+			await splits(`:global([data-component="tabs"]) { display: grid; }
+@scope (
+  [data-component="tabs"]
+) to ([data-component]) { [data-part="tab"] { margin: 0; } }`),
+		).toEqual(["5:3 3"]);
+		// A comment in the selector: the line where the root is written.
+		expect(
+			await splits(`:global( /*one
+two*/ [data-component="tabs"]) { display: grid; }
+[data-component="tabs"] { display: grid; }`),
+		).toEqual(["5:1 4"]);
+		// Svelte adds the file's class to a root after a :global() ancestor, so it's scoped.
+		expect(
+			await splits(`[data-component="tabs"] { display: grid; }
+:global(body) [data-component="tabs"] { display: grid; }
+:global(body) { [data-component="tabs"] { color: red; } }`),
+		).toEqual([]);
+	});
+
 	it("names where the component's other kind of CSS starts", async () => {
 		const file = path.join(project(), "src", "named.vue");
 		const code = `

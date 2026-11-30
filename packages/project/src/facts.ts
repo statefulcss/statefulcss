@@ -363,12 +363,15 @@ function variableFactsOf(
 		];
 	};
 
+	// A read counts once for each written declaration, element, name and fallback: `var(--c-gap) var(--c-gap, 2px)`
+	// reads the name twice, with two fallbacks a reader may want to see.
 	for (const read of model.reads) {
 		if (read.via !== "var" || read.role !== "component" || read.declaration === undefined) continue;
 		const declaration = model.declarations[read.declaration];
 		const owner = ownerOf(model, read.element);
 		if (!declaration || owner?.kind !== "component") continue;
-		if (!once(`read ${read.element} ${declaration.written} ${read.name}`)) continue;
+		if (!once(`read ${read.element} ${declaration.written} ${read.name} ${JSON.stringify(read.fallback)}`))
+			continue;
 		addRead(owner, read.name, read.fallback, declaration);
 	}
 
@@ -383,7 +386,8 @@ function variableFactsOf(
 		const named = reads.filter((read) => !builtName.test(read.name));
 		for (const read of named) {
 			if (roleOf(read.name) !== "component") continue;
-			if (!once(`read ${element} ${declaration.written} ${read.name}`)) continue;
+			if (!once(`read ${element} ${declaration.written} ${read.name} ${JSON.stringify(read.fallback)}`))
+				continue;
 			addRead(owner, read.name, read.fallback, declaration);
 		}
 		if (named.length < (declaration.value.match(/\bvar\(/gi) ?? []).length) {

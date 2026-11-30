@@ -187,6 +187,16 @@ describe("factsOf, variables", () => {
 		]);
 	});
 
+	it("lists a name read twice in one declaration once for each fallback", async () => {
+		const text =
+			'[data-component="card"] { margin: var(--c-card-gap) var(--c-card-gap, 2px) var(--c-card-gap); }';
+		const [card] = (await read("card.css", text)).components;
+		expect(card?.componentVariables.map((one) => [one.name, one.fallback])).toEqual([
+			["--c-card-gap", undefined],
+			["--c-card-gap", "2px"],
+		]);
+	});
+
 	it("lists the --c-* a component writes for the components inside it", async () => {
 		const text = '[data-component="dialog"] {\n\t--c-button-padding-inline: 2rem;\n}\n';
 		const [dialog] = (await read("dialog.css", text)).components;

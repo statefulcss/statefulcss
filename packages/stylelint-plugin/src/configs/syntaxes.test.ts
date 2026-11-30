@@ -702,4 +702,47 @@ describe("recommended in Astro and Svelte components", () => {
 			},
 		]);
 	});
+
+	it("names the line of the root in a selector list, and reads two scoped blocks as one", async () => {
+		const files = {
+			"list.vue": `
+				<template><div class="tabs" data-component></div></template>
+				<style scoped>
+				.card,
+				.tabs { display: grid; }
+				</style>
+				<style>
+				.tabs { display: grid; }
+				</style>
+			`,
+			"two-scoped-typo.vue": `
+				<template><div class="tabs" data-component></div></template>
+				<style scoped>
+				.tabs { display: grid; }
+				</style>
+				<style scoped>
+				@scope (.tabs) to ([data-component]) { [data-part="list"] { gap: var(--p-list-gpa); } }
+				</style>
+			`,
+		};
+		const paths = Object.entries(files).map(([name, code]) => {
+			const file = path.join(project(), "src", name);
+			writeFileSync(file, `${dedent(code)}\n`);
+			return file;
+		});
+		const { results } = await stylelint.lint({
+			files: paths,
+			config: components,
+			cwd: project(),
+			configBasedir: project(),
+		});
+		const said = results.map((result) =>
+			result.warnings.map(({ rule, line, column }) => ({ rule, line, column })),
+		);
+		expect(said).toEqual([
+			[{ rule: "statefulcss/parts-in-scope", line: 7, column: 1 }],
+			[{ rule: "statefulcss/no-undeclared-state-variables", line: 6, column: 66 }],
+		]);
+		expect(results[0]?.warnings[0]?.text).toContain("first at line 4.");
+	});
 });

@@ -1,8 +1,7 @@
 // Where a component's root block is. A component's parts are styled only in the file that holds its root block, so the
-// rules check a component's root and parts together. Core reads each kind of sheet in a file on its own: a Vue file's
-// plain `<style>` and its `<style scoped>` are two sheets, each with its own components. A component lives in one
-// kind of CSS, scoped or global, so one styled in both is reported. Two Vue `<style scoped>` blocks are still two
-// sheets of one kind, and a component in both is one the rules can't check across.
+// rules check a component's root and parts together. Core reads each kind of CSS in a file as one sheet: a Vue file's
+// `<style scoped>` blocks are one sheet and its plain `<style>` blocks another, each with its own components. A
+// component lives in one kind of CSS, so one styled in both is reported.
 import type { Component, Model, Position, Scope } from "@statefulcss/core";
 import type { AtRule, Node } from "postcss";
 
@@ -24,11 +23,6 @@ function inOtherSheets(model: Model, component: Component): Component[] {
 	);
 }
 
-/** The components in the file's other sheets of the same kind: two Vue `<style scoped>` blocks. */
-function inSameKind(model: Model, component: Component): Component[] {
-	return inOtherSheets(model, component).filter((other) => kindOf(model, other) === kindOf(model, component));
-}
-
 function kindOf(model: Model, component: Component): string | undefined {
 	return model.sheets[component.sheet]?.kind;
 }
@@ -44,36 +38,24 @@ export function rootInOtherSheet(model: Model, component: Component): boolean {
 	return !rootInSheet(component) && inOtherSheets(model, component).some(rootInSheet);
 }
 
-/** Whether another sheet of the same kind holds the root's own block, where its variables are declared. */
-export function rootBlockInSameKind(model: Model, component: Component): boolean {
-	return inSameKind(model, component).some((other) => other.hasRootBlock);
-}
-
-/**
- * Whether another sheet of the same kind styles the component at all: its parts, or its pseudo-elements and slots
- * from a rule that starts at the root. Either may read the root's variables.
- */
-export function styledInSameKind(model: Model, component: Component): boolean {
-	return inSameKind(model, component).length > 0;
-}
-
 /** Where a component is styled in its sheet: its root blocks and its scopes, the first first. */
 export type Place = { readonly at: Position | Scope; readonly line: number; readonly column: number };
 
 export function placesOf(model: Model, component: Component): Place[] {
 	const places: Place[] = [
-		...component.rootBlocks.map((identity) => place(identity.at, identity.at.node)),
+		...component.rootBlocks.map((identity) => place(identity.at, identity.at.node, identity.at.index)),
 		...component.scopes.flatMap((id) => {
 			const scope = model.scopes[id];
-			return scope ? [place(scope, scope.node)] : [];
+			return scope ? [place(scope, scope.node, 0)] : [];
 		}),
 	];
 	return places.sort((a, b) => a.line - b.line || a.column - b.column);
 }
 
-function place(at: Position | Scope, node: Node): Place {
-	const start = node.source?.start;
-	return { at, line: start?.line ?? 0, column: start?.column ?? 0 };
+/** Where the root is named: in a selector list (`.card,\n.tabs`), not where the rule starts. */
+function place(at: Position | Scope, node: Node, index: number): Place {
+	const { line, column } = node.positionBy({ index });
+	return { at, line, column };
 }
 
 /**

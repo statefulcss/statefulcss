@@ -104,3 +104,15 @@ describe("query-variable-owners", () => {
 		expect(finding?.related.map((one) => one.message)).toEqual(['Also written by "tabs".']);
 	});
 });
+
+describe("the checks setting", () => {
+	it('runs no "off" check, makes a "warning" check\'s findings warnings, and keeps an "error" check\'s', async () => {
+		const project = await openProject({
+			folder: fileURLToPath(new URL("../../fixtures/checks-setting/", import.meta.url)),
+		});
+		expect(project.findings().map((finding) => [finding.check, finding.severity])).toEqual([
+			["component-variable-owners", "warning"],
+			["query-variable-owners", "error"],
+		]);
+	});
+});

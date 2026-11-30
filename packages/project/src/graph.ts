@@ -47,11 +47,15 @@ export interface ProjectGraph {
 		readonly readers: readonly Use[];
 		readonly writers: readonly Use[];
 	}[];
-	/** Every `--q-*` name, by name, with who writes it and who asks about it with a style query. */
+	/**
+	 * Every `--q-*` name, by name, with who writes it, who asks about it with a style query, and whose doc comment
+	 * lists it under `@queries`.
+	 */
 	readonly queryVariables: readonly {
 		readonly name: string;
 		readonly writers: readonly Use[];
 		readonly readers: readonly Use[];
+		readonly listedBy: readonly Use[];
 	}[];
 }
 
@@ -80,7 +84,7 @@ export function joinGraph(folder: string, settings: Settings, unsorted: readonly
 			};
 		});
 	const componentVariables = new Index(["readers", "writers"]);
-	const queryVariables = new Index(["writers", "readers"]);
+	const queryVariables = new Index(["writers", "readers", "listedBy"]);
 	// Under attribute roots, a class with no `@component` tag names no component: what it reads and writes is no one's.
 	const named = (use: { untaggedClass?: true }) =>
 		!(use.untaggedClass && settings.componentRoot === "attribute");
@@ -96,6 +100,8 @@ export function joinGraph(folder: string, settings: Settings, unsorted: readonly
 					queryVariables.add(variable.name, "writers", ref, write.at);
 			for (const query of component.styleQueries.filter(named))
 				queryVariables.add(query.name, "readers", ref, query.at);
+			if (component.doc && named(component.doc))
+				for (const name of component.doc.queries) queryVariables.add(name, "listedBy", ref, component.doc.at);
 		});
 		for (const variable of facts.globalQueryVariables)
 			for (const write of variable.writes) queryVariables.add(variable.name, "writers", undefined, write.at);

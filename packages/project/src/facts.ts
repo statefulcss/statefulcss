@@ -84,6 +84,8 @@ export interface ComponentFacts {
 	 */
 	readonly rootBlocks: readonly RootBlock[];
 	readonly scopes: readonly { readonly rootKind: "class" | "attribute"; readonly at: Location }[];
+	/** The doc comment right before its first root block or scope, if it has one. */
+	readonly doc: DocFacts | undefined;
 	/** Every `--c-*` it reads. */
 	readonly componentVariables: readonly ComponentVariableRead[];
 	/** Every `--c-*` it writes, for a component placed inside it. */
@@ -94,6 +96,25 @@ export interface ComponentFacts {
 	readonly styleQueries: readonly StyleQueryFacts[];
 	/** Its elements that hold syntax core couldn't read (an `@include`, interpolation). What they declare isn't fully known. */
 	readonly incomplete: readonly ElementRef[];
+}
+
+/** A component's doc comment: its first line, then its tags. */
+export interface DocFacts {
+	readonly title: string | undefined;
+	/** `@description`. */
+	readonly description: string | undefined;
+	/** `@queries`: the query variables another component sets for this one. */
+	readonly queries: readonly string[];
+	/** `@sets`: library variables it writes. */
+	readonly sets: readonly string[];
+	/** `@reads`: values a library or script provides. */
+	readonly reads: readonly string[];
+	/** Every tag, as written, without the `@`; unknown ones included. */
+	readonly tags: readonly { readonly name: string; readonly value: string }[];
+	/** The whole comment. */
+	readonly at: Location;
+	/** Set when it sits above a class root with no `@component` tag. */
+	readonly untaggedClass?: true;
 }
 
 /** Which element of a component something is about. */
@@ -190,10 +211,12 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 				},
 			];
 		});
+		const doc = docOf(model, component, locate);
 		const facts = byName.get(component.name);
 		if (facts) {
 			facts.rootBlocks = [...facts.rootBlocks, ...rootBlocks];
 			facts.scopes = [...facts.scopes, ...scopes];
+			facts.doc ??= doc;
 			continue;
 		}
 		byName.set(component.name, {
@@ -203,6 +226,7 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 			isolation: isolationOf(component.identity),
 			rootBlocks,
 			scopes,
+			doc,
 		});
 	}
 	const variables = variableFactsOf(model, locate);
@@ -236,6 +260,31 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 		components,
 		globalQueryVariables: variables.globalQueryVariables,
 		unknowns,
+	};
+}
+
+/**
+ * The doc comment core gives a component. A class root's comment with no `@component` tag names no component under
+ * attribute roots, so it's marked, as its variables are.
+ */
+function docOf(
+	model: Model,
+	component: Model["components"][number],
+	locate: ReturnType<typeof locator>,
+): DocFacts | undefined {
+	const comment = component.docComment === undefined ? undefined : model.docComments[component.docComment];
+	if (!comment) return undefined;
+	return {
+		title: comment.title,
+		description: comment.tags.find((tag) => tag.name === "description")?.value,
+		queries: comment.queries,
+		sets: comment.sets,
+		reads: comment.reads,
+		tags: comment.tags.map((tag) => ({ name: tag.name, value: tag.value })),
+		at: locate.node(comment.node),
+		...(component.identity.kind === "class" && component.nameFrom !== "tag"
+			? { untaggedClass: true as const }
+			: {}),
 	};
 }
 

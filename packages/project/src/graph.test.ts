@@ -46,4 +46,28 @@ describe("joinGraph, variables", () => {
 		expect(blocked?.writers.map((use) => use.component)).toEqual([undefined, { file: "tabs.css", index: 0 }]);
 		expect(blocked?.readers.map((use) => use.component)).toEqual([{ file: "tab.css", index: 0 }]);
 	});
+
+	it("lists who names a --q-* under @queries, and leaves out an untagged class's comment", async () => {
+		const tab = [
+			"/**",
+			" * Tab",
+			" * @queries --q-tabs-blocked --q-tabs-open",
+			" */",
+			'[data-component="tab"] { opacity: 1; }',
+		].join("\n");
+		const graph = await graphOf({
+			"tab.css": tab,
+			"note.css": "/**\n * Note\n * @queries --q-tabs-blocked\n */\n.note { opacity: 1; }",
+		});
+		expect(
+			graph.queryVariables.map((variable) => [
+				variable.name,
+				variable.writers,
+				variable.listedBy.map((use) => [use.component, use.at.line, use.at.endLine]),
+			]),
+		).toEqual([
+			["--q-tabs-blocked", [], [[{ file: "tab.css", index: 0 }, 1, 4]]],
+			["--q-tabs-open", [], [[{ file: "tab.css", index: 0 }, 1, 4]]],
+		]);
+	});
 });

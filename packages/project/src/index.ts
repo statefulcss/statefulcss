@@ -6,6 +6,7 @@ export {
 	type ComponentFacts,
 	type ComponentVariableRead,
 	type ComponentVariableWrite,
+	type DocFacts,
 	type ElementRef,
 	factsOf,
 	type FileFacts,

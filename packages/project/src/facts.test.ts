@@ -162,6 +162,49 @@ describe("factsOf", () => {
 	});
 });
 
+describe("factsOf, doc comments", () => {
+	it("gives a component its doc comment: title, description and tags", async () => {
+		const text = [
+			"/**",
+			" * Card",
+			" * @component card",
+			" * @description A box for one topic,",
+			" *   with a title.",
+			" * @sets --library-gap",
+			" * @reads --script-width",
+			" * @queries --q-page-columns-outline",
+			" * @since 1.0",
+			" */",
+			".card { padding: 0; }",
+		].join("\n");
+		const [card] = (await read("card.css", text)).components;
+		expect(card?.doc).toEqual({
+			title: "Card",
+			description: "A box for one topic, with a title.",
+			queries: ["--q-page-columns-outline"],
+			sets: ["--library-gap"],
+			reads: ["--script-width"],
+			tags: [
+				{ name: "component", value: "card" },
+				{ name: "description", value: "A box for one topic, with a title." },
+				{ name: "sets", value: "--library-gap" },
+				{ name: "reads", value: "--script-width" },
+				{ name: "queries", value: "--q-page-columns-outline" },
+				{ name: "since", value: "1.0" },
+			],
+			at: { file: "card.css", line: 1, column: 1, endLine: 10, endColumn: 4 },
+		});
+	});
+
+	it("has no doc for a component without a comment, and marks an untagged class's", async () => {
+		expect((await read("card.css", '[data-component="card"] { padding: 0; }')).components[0]?.doc).toBe(
+			undefined,
+		);
+		const [note] = (await read("note.css", "/** Note */\n.note { padding: 0; }")).components;
+		expect(note?.doc?.untaggedClass).toBe(true);
+	});
+});
+
 describe("factsOf, variables", () => {
 	const short = (at: Location) => `${at.line}:${at.column}`;
 

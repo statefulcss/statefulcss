@@ -159,13 +159,11 @@ if node_at_least 22.18; then
 	cp check-clean/statefulcss.config.json check-clean/card.css check-clash/
 	cp check-clean/card.css check-clash/other.css
 	npx --no-install statefulcss check --project check-clean
-	if output="$(npx --no-install statefulcss check --project check-clash 2>&1)"; then
-		echo "Expected statefulcss check to fail on check-clash, but it passed:"
-		echo "$output"
-		exit 1
-	fi
-	if ! grep -q "component-names" <<<"$output"; then
-		echo "Expected a component-names error on check-clash, got:"
+	# Exit code 1 means findings; 2 would mean the run failed. The report must hold the error itself.
+	status=0
+	output="$(npx --no-install statefulcss check --project check-clash)" || status=$?
+	if [ "$status" -ne 1 ] || ! grep -qE '^  1:1 +error +.*component-names$' <<<"$output"; then
+		echo "Expected statefulcss check to exit with 1 and a component-names error on check-clash, got $status:"
 		echo "$output"
 		exit 1
 	fi

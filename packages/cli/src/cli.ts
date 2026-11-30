@@ -21,6 +21,11 @@ export function readPackageVersion(): string {
 
 /** The process's own streams and folder. */
 export function processIo(): Io {
+	// When the reader of a pipe closes it (`statefulcss check | head`), the rest of the output has nowhere to go.
+	// That's no failure of the run, so the exit code stays the run's own.
+	process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+		if (error.code !== "EPIPE") throw error;
+	});
 	return {
 		cwd: process.cwd(),
 		out: (text) => process.stdout.write(text),
@@ -86,7 +91,8 @@ export async function run(argv: readonly string[], io: Io = processIo(), version
 				? exitCodes.clean
 				: exitCodes.failed;
 		}
-		io.error(`statefulcss: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+		// A fault of the command's own: its message, without the stack, which says nothing to the person running it.
+		io.error(`statefulcss: ${error instanceof Error ? error.message : String(error)}\n`);
 		return exitCodes.failed;
 	}
 }

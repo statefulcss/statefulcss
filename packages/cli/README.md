@@ -40,13 +40,13 @@ statefulcss check [options]
 | `--quiet`            | Print errors only. Warnings don't count toward `--max-warnings`. |
 | `--verbose`          | Also list the files that weren't read, and why.                  |
 
-**The project** is the folder of the nearest `statefulcss.config` (or `"statefulcss"` key in `package.json`), and every file in it that the `files` setting matches and `ignoreFiles` doesn't. With no config, it's the folder the command runs in, with the default settings. A folder below with its own config is another project. `check` takes no file names: a name is unique only against every file, so it always reads the whole project.
+**The project** is the folder of the nearest `statefulcss.config` (or `"statefulcss"` key in `package.json`), and every file in it that the `files` setting matches and `ignoreFiles` doesn't. With no config, it's the folder the search started from (the one `--project` names, or the one the command runs in), with the default settings. A folder below with its own config is another project. `check` takes no file names: a name is unique only against every file, so it always reads the whole project.
 
 **What it checks:**
 
-- **`component-names`:** a component is defined once. Two files with the same root selector, where the build keeps their styles apart nowhere, are an error: `[data-component="card"]` in two `.css` files, or in a `.css` file and an Astro `<style>`. Two components with the same name whose styles stay apart, as in Astro, Vue scoped or Svelte `<style>` blocks, get a warning.
+- **`component-names`:** a component is defined once. Two files with the same root selector, where the build keeps their styles apart nowhere, are an error: `[data-component="card"]` in two `.css` files, or in a `.css` file and an Astro `<style>`. Two components with the same name whose styles stay apart, as in Astro, Vue scoped or Svelte `<style>` blocks, get a warning. A class root in a CSS Module is left out, tagged or not: it ships under its own name in each file. With `componentRoot: "attribute"`, the default, a plain class is no component unless an `@component` tag names it.
 
-**What it prints:** the findings by file, each with its other places, and a summary that always says what wasn't read. A file it can't parse doesn't change the exit code.
+**What it prints:** the findings by file, each with its other places, and a summary that always says what wasn't read: files it can't open or parse, and files with syntax it doesn't read, such as an `@include` or `#{$name}`. `--verbose` lists them. None of them changes the exit code.
 
 **Exit codes:**
 

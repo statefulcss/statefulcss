@@ -1,4 +1,5 @@
 // `statefulcss check`: the checks a linter that reads one file at a time can't run, over the whole project.
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { styleText } from "node:util";
 
@@ -31,9 +32,14 @@ export const exitCodes = {
 } as const;
 
 export async function runCheck(options: CheckOptions, io: Io): Promise<number> {
+	const folder = path.resolve(io.cwd, options.project ?? ".");
+	if (!(await isFolder(folder))) {
+		io.error(`--project ${options.project ?? "."} isn't a folder. Give the project's folder.\n`);
+		return exitCodes.failed;
+	}
 	let project: Project;
 	try {
-		project = await openProject({ folder: path.resolve(io.cwd, options.project ?? ".") });
+		project = await openProject({ folder });
 	} catch (error) {
 		// The config check: a config that can't be read or checked stops the run with its own message.
 		if (error instanceof ConfigError) {
@@ -102,9 +108,8 @@ export function stylish(project: Project, findings: readonly Finding[], counts: 
 
 	const graph = project.graph;
 	const unread = graph.files.filter((file) => file.notRead !== undefined);
-	const partly = graph.files.filter(
-		(file) => file.notRead === undefined && file.unknowns.some((unknown) => unknown.reason === "no-parser"),
-	);
+	// A file read but holding syntax that wasn't: a style block with no parser, an `@include`, `#{$name}`.
+	const partly = graph.files.filter((file) => file.notRead === undefined && file.unknowns.length > 0);
 	const read = graph.files.length - unread.length;
 	let summary = `  ${plural(read, "file")} read, ${plural(graph.components.length, "component")}.`;
 	const gaps = [
@@ -127,12 +132,39 @@ export function stylish(project: Project, findings: readonly Finding[], counts: 
 			lines.push(`    ${shownPath(file.path)}${at}  ${file.notRead?.detail ?? ""}`);
 		}
 		for (const file of partly) {
-			for (const unknown of file.unknowns.filter((one) => one.reason === "no-parser")) {
-				lines.push(`    ${placeOf(unknown.at, shownPath)}  ${unknown.detail ?? ""}`);
+			for (const unknown of file.unknowns) {
+				lines.push(
+					`    ${placeOf(unknown.at, shownPath)}  ${describeUnknown(unknown.reason, unknown.detail)}`,
+				);
 			}
 		}
 	}
 	return `${lines.join("\n")}\n`;
+}
+
+async function isFolder(folder: string): Promise<boolean> {
+	try {
+		return (await stat(folder)).isDirectory();
+	} catch {
+		return false;
+	}
+}
+
+/** Why some syntax wasn't read, in words. */
+const unknownReasons: Record<string, string> = {
+	interpolation: "An interpolated name isn't read",
+	"template-placeholder": "A template placeholder isn't read",
+	"unknown-at-rule": "This at-rule isn't read",
+	"unparsable-selector": "This selector can't be parsed",
+	"nested-property": "A nested property isn't read",
+	"scope-root": "This @scope's root isn't read",
+	internal: "This wasn't read",
+};
+
+function describeUnknown(reason: string, detail: string | undefined): string {
+	if (reason === "no-parser") return detail ?? "No parser for this block.";
+	const said = unknownReasons[reason] ?? "This wasn't read";
+	return detail ? `${said}: ${detail}` : `${said}.`;
 }
 
 function placeOf(at: Location, shownPath: (file: string) => string): string {

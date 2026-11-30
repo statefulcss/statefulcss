@@ -126,10 +126,33 @@ describe("statefulcss check", () => {
 			);
 		});
 
+		it("when --project isn't a folder, without checking another project", async () => {
+			const missing = await check(fixtures, "--project", "different-names/missing");
+			expect(missing).toMatchObject({ code: 2, out: "" });
+			expect(missing.error).toBe(
+				"--project different-names/missing isn't a folder. Give the project's folder.\n",
+			);
+			const file = await check(fixtures, "--project", "different-names/card.css");
+			expect(file).toMatchObject({ code: 2, out: "" });
+		});
+
 		it("on a bad option", async () => {
 			expect((await check(fixtures, "--max-warnings", "some")).code).toBe(2);
 			expect((await check(fixtures, "--fix")).code).toBe(2);
 		});
+	});
+
+	it("counts a file with syntax core didn't read as not fully read, and lists it with --verbose", async () => {
+		const folder = await project({
+			"statefulcss.config.json": "{}",
+			"a.scss":
+				'[data-component="card"] {\n\t@include card-theme;\n}\n[data-component="#{$name}"] {\n\tcolor: blue;\n}\n',
+		});
+		const result = await check(folder, "--verbose");
+		expect(result.code).toBe(0);
+		expect(result.out).toContain("1 file wasn't fully read:\n");
+		expect(result.out).toContain("    a.scss:2:2  This at-rule isn't read: @include\n");
+		expect(result.out).toContain("    a.scss:4:1  An interpolated name isn't read");
 	});
 
 	it("reads the defaults in a folder with no config", async () => {

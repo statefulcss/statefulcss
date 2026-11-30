@@ -65,6 +65,8 @@ export interface FoundConfig {
 	 * stopped at: the repository root, or the filesystem root outside a repository.
 	 */
 	readonly folder: string;
+	/** The file the settings came from: a config file or a `package.json`. Undefined with no config. */
+	readonly file: string | undefined;
 }
 
 /**
@@ -109,11 +111,12 @@ export async function findConfig(fromPath: string): Promise<FoundConfig> {
 		const outcome = file === packageJson ? packageJsonOutcome : file && (await loadFile(file));
 		if (outcome) {
 			if ("error" in outcome) throw outcome.error;
-			return { settings: outcome.settings, folder: directory };
+			return { settings: outcome.settings, folder: directory, file };
 		}
 
 		const parent = path.dirname(directory);
-		if (folder.isRepositoryRoot || parent === directory) return { settings: defaults, folder: directory };
+		if (folder.isRepositoryRoot || parent === directory)
+			return { settings: defaults, folder: directory, file: undefined };
 		directory = parent;
 	}
 }

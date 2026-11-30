@@ -208,10 +208,12 @@ describe("loadConfig", () => {
 			await expect(findConfig(path.join(root, "apps/shop/src/button.css"))).resolves.toEqual({
 				settings: { ...defaults, baseTheme: "inner" },
 				folder: path.join(root, "apps/shop"),
+				file: path.join(root, "apps/shop/statefulcss.config.json"),
 			});
 			await expect(findConfig(path.join(root, "apps/blog/src/button.css"))).resolves.toEqual({
 				settings: { ...defaults, baseTheme: "outer" },
 				folder: root,
+				file: path.join(root, "statefulcss.config.json"),
 			});
 		});
 
@@ -221,6 +223,7 @@ describe("loadConfig", () => {
 			});
 			await expect(findConfig(path.join(root, "packages/ui/src/button.css"))).resolves.toMatchObject({
 				folder: path.join(root, "packages/ui"),
+				file: path.join(root, "packages/ui/package.json"),
 			});
 		});
 
@@ -229,13 +232,18 @@ describe("loadConfig", () => {
 			await expect(findConfig(path.join(root, "packages/ui/src/button.css"))).resolves.toEqual({
 				settings: defaults,
 				folder: root,
+				file: undefined,
 			});
 		});
 
 		it("is the filesystem root outside a repository with no config", async () => {
 			const root = await project({}, { repository: false });
 			const file = path.join(root, "src/button.css");
-			await expect(findConfig(file)).resolves.toEqual({ settings: defaults, folder: path.parse(file).root });
+			await expect(findConfig(file)).resolves.toEqual({
+				settings: defaults,
+				folder: path.parse(file).root,
+				file: undefined,
+			});
 		});
 
 		it("gives loadConfig's settings", async () => {
@@ -554,7 +562,7 @@ describe("loadConfig", () => {
 
 			it("lists the settings when nothing is close", async () => {
 				expect(await messageFor("statefulcss.config.json", '{ "colors": {} }')).toMatchInlineSnapshot(
-					`"Unknown setting "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, componentRoot, partAttribute, slotAttribute, themeFiles, baseTheme, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
+					`"Unknown setting "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, componentRoot, partAttribute, slotAttribute, themeFiles, baseTheme, files, ignoreFiles, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
 				);
 			});
 
@@ -562,7 +570,7 @@ describe("loadConfig", () => {
 				expect(
 					await messageFor("statefulcss.config.json", '{ "layer": [], "colors": {}, "strict": true }'),
 				).toMatchInlineSnapshot(
-					`"Unknown settings "layer" (did you mean "layers"?) and "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, componentRoot, partAttribute, slotAttribute, themeFiles, baseTheme, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
+					`"Unknown settings "layer" (did you mean "layers"?) and "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, componentRoot, partAttribute, slotAttribute, themeFiles, baseTheme, files, ignoreFiles, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
 				);
 			});
 

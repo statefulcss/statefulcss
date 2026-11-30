@@ -61,6 +61,42 @@ exports[`jsonSchema > matches the snapshot 1`] = `
       ],
       "type": "string",
     },
+    "files": {
+      "default": [
+        "**/*.{css,scss,astro,vue,svelte}",
+      ],
+      "description": "Globs for the files that make up the project, from the config's folder. The CLI reads them all to check names across files.",
+      "examples": [
+        [
+          "src/**/*.{css,vue}",
+        ],
+      ],
+      "items": {
+        "minLength": 1,
+        "type": "string",
+      },
+      "type": "array",
+    },
+    "ignoreFiles": {
+      "default": [
+        "**/dist/**",
+        "**/build/**",
+        "**/out/**",
+        "**/coverage/**",
+      ],
+      "description": "Globs for files the project leaves out, from the config's folder. node_modules and folders whose name starts with a dot are always left out.",
+      "examples": [
+        [
+          "**/dist/**",
+          "src/legacy/**",
+        ],
+      ],
+      "items": {
+        "minLength": 1,
+        "type": "string",
+      },
+      "type": "array",
+    },
     "ignoreLayers": {
       "default": [],
       "description": "Layers that strict mode leaves alone, such as a third-party reset in base.",

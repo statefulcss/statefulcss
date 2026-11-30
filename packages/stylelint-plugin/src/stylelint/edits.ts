@@ -1,11 +1,11 @@
 // A finding's fix, applied to the tree Stylelint writes out. An edit's offsets come from the copy core read. By the
 // time a fix is applied, other fixes may have changed the node, so an edit is applied only to a node whose text is
 // the text the edit was computed from, or that text with the plugin's own earlier edits.
+import { lineUp, rangeIn } from "@statefulcss/core";
 import type { AtRule, Container, Node, Rule } from "postcss";
 
 import type { Edit, ReplaceEdit, WrapEdit } from "../rules/rule.js";
 import { liveOf } from "./load.js";
-import { lineUp, rangeIn } from "./positions.js";
 
 type Edited = Rule | AtRule;
 

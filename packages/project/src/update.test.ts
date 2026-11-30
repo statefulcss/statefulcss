@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, unlink, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rename, rm, unlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -8,10 +8,13 @@ import { openProject, type Project } from "./project.js";
 
 const folders: string[] = [];
 
-async function project(files: Record<string, string>): Promise<string> {
+async function project(
+	files: Record<string, string>,
+	config = '{ "ignoreFiles": ["**/ignored/**"] }\n',
+): Promise<string> {
 	const folder = await mkdtemp(path.join(tmpdir(), "statefulcss-update-"));
 	folders.push(folder);
-	await writeFile(path.join(folder, "statefulcss.config.json"), '{ "ignoreFiles": ["**/ignored/**"] }\n');
+	await writeFile(path.join(folder, "statefulcss.config.json"), config);
 	for (const [file, text] of Object.entries(files)) await write(folder, file, text);
 	return folder;
 }
@@ -152,5 +155,69 @@ describe("a project's changes", () => {
 		// A failed change doesn't stop the next ones.
 		await opened.update("b.css");
 		expect(opened.graph.files.map((file) => file.path)).toEqual(["a.css"]);
+	});
+	it("reads a renamed folder's files at their new paths", async () => {
+		const card = texts[0] ?? "";
+		const folder = await project({ "a.css": card, "src/b.css": card, "src/deep/c.css": texts[2] ?? "" });
+		const opened = await openProject({ folder });
+		await rename(path.join(folder, "src"), path.join(folder, "moved"));
+		await opened.update("src");
+		await opened.update("moved");
+		expect(opened.graph.files.map((file) => file.path)).toEqual(["a.css", "moved/b.css", "moved/deep/c.css"]);
+		await expectFresh(opened);
+
+		// Into an ignored folder: its files leave the project.
+		await mkdir(path.join(folder, "x/ignored"), { recursive: true });
+		await rename(path.join(folder, "moved"), path.join(folder, "x/ignored/moved"));
+		await opened.update("moved");
+		await opened.update("x/ignored/moved");
+		expect(opened.findings()).toEqual([]);
+		await expectFresh(opened);
+	});
+
+	it("drops a removed folder's files, and reads the whole folder again when given it", async () => {
+		const folder = await project({ "a.css": texts[0] ?? "", "src/b.css": texts[2] ?? "" });
+		const opened = await openProject({ folder });
+		await rm(path.join(folder, "src"), { recursive: true });
+		await write(folder, "new/c.css", texts[0] ?? "");
+		await opened.remove("src");
+		expect(opened.graph.files.map((file) => file.path)).toEqual(["a.css"]);
+		await opened.update(folder);
+		expect(opened.graph.files.map((file) => file.path)).toEqual(["a.css", "new/c.css"]);
+		await expectFresh(opened);
+	});
+
+	it("leaves out a dot path even when a glob names it, on opening and on update", async () => {
+		const card = texts[0] ?? "";
+		const folder = await project(
+			{ ".hidden/a.css": card, "src/.skip.css": card, "b.css": card },
+			'{ "files": [".hidden/a.css", "src/.skip.css", "b.css"] }\n',
+		);
+		const opened = await openProject({ folder });
+		expect(opened.graph.files.map((file) => file.path)).toEqual(["b.css"]);
+		await opened.update(".hidden/a.css");
+		await opened.update("src/.skip.css");
+		expect(opened.graph.files.map((file) => file.path)).toEqual(["b.css"]);
+	});
+
+	it("lists a file the same way alone and in the listing, for a glob the two matchers read apart", async () => {
+		const folder = await project(
+			{ "a.css": texts[0] ?? "", "b.css": texts[0] ?? "" },
+			'{ "files": ["a.css/**", "b.css"] }\n',
+		);
+		const opened = await openProject({ folder });
+		await opened.update("a.css");
+		await expectFresh(opened);
+	});
+
+	it("reads an editor's text with a lone surrogate as the saved file reads", async () => {
+		const folder = await project({ "a.css": texts[0] ?? "" });
+		const opened = await openProject({ folder });
+		const text = `[data-component="${String.fromCharCode(0xd8_00)}"] {\n\tcolor: red;\n}\n`;
+		await opened.update("a.css", text);
+		await writeFile(path.join(folder, "a.css"), text);
+		expect(await readFile(path.join(folder, "a.css"), "utf8")).toContain("\uFFFD");
+		await opened.update("a.css");
+		await expectFresh(opened);
 	});
 });

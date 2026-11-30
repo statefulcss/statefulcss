@@ -17,9 +17,10 @@ export function relativePath(folder: string, file: string): string {
 export async function listFiles(folder: string, settings: Settings): Promise<string[]> {
 	// Globs match paths from the config's folder, however they're written.
 	const fromFolder = (pattern: string): string => globFromFolder(folder, pattern);
+	const patterns = settings.files.map(fromFolder);
 	const ignored = settings.ignoreFiles.map(fromFolder);
 	const listed = new Set<string>();
-	for await (const entry of glob(settings.files.map(fromFolder), {
+	for await (const entry of glob(patterns, {
 		cwd: folder,
 		exclude: (entry) => excludedName(typeof entry === "string" ? path.basename(entry) : entry.name),
 		withFileTypes: true,
@@ -29,6 +30,11 @@ export async function listFiles(folder: string, settings: Settings): Promise<str
 		const relative = relativePath(folder, file);
 		// A glob that reaches out of the folder (`../*.css`) reads nothing from another project.
 		if (outside(relative)) continue;
+		// A path written whole in a glob (`.hidden/a.css`) gets past the walk's exclusion; the rule is the same for it.
+		if (relative.split("/").some(excludedName)) continue;
+		// The walk and `path.matchesGlob` differ on a few forms (`a.css/**` lists the file `a.css`). A file is the
+		// project's only when both agree, so one file checked alone gives the same answer as the listing.
+		if (!patterns.some((pattern) => path.matchesGlob(relative, pattern))) continue;
 		if (ignored.some((pattern) => path.matchesGlob(relative, pattern))) continue;
 		listed.add(relative);
 	}
@@ -68,7 +74,8 @@ function excludedName(name: string): boolean {
 	return name === "node_modules" || (name.startsWith(".") && name !== "." && name !== "..");
 }
 
-function outside(relative: string): boolean {
+/** A path from the folder that leads out of it. */
+export function outside(relative: string): boolean {
 	return relative.startsWith("../") || relative === ".." || path.isAbsolute(relative);
 }
 

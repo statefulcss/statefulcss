@@ -1,6 +1,6 @@
 // A project: the folder of one `statefulcss.config`, and every file under it that the config's globs match.
 import { createHash } from "node:crypto";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
 
 import { findConfig, type Settings } from "@statefulcss/config";
@@ -11,7 +11,7 @@ import { checkComponentVariableOwners, componentVariableOwners } from "./checks/
 import { checkQueryVariableOwners, queryVariableOwners } from "./checks/query-variable-owners.js";
 import type { Finding } from "./checks/finding.js";
 import { factsOf, type FileFacts, locator, unreadFacts } from "./facts.js";
-import { isProjectFile, listFiles, relativePath } from "./files.js";
+import { isProjectFile, listFiles, outside, relativePath } from "./files.js";
 import { joinGraph, type ProjectGraph } from "./graph.js";
 import { parseFile, stylesNotRead } from "./parse.js";
 
@@ -74,8 +74,41 @@ export async function openProject(options: OpenOptions = {}): Promise<Project> {
 		return next;
 	};
 
-	const removeNow = (file: string): void => {
-		if (state.facts.delete(relativePath(state.folder, path.resolve(state.folder, file)))) changed();
+	/** Drops the file at this path, or every file under it when it's a folder. */
+	const removeAt = (relative: string): void => {
+		for (const known of [...state.facts.keys()]) {
+			if (relative === "" || known === relative || known.startsWith(`${relative}/`)) {
+				state.facts.delete(known);
+				changed();
+			}
+		}
+	};
+
+	/** Reads one file of the project again, unless its text is the one its facts came from. */
+	const readAgain = async (relative: string, text: string | undefined): Promise<void> => {
+		const { folder, settings } = state;
+		const absolute = path.join(folder, relative);
+		let source = text;
+		if (source === undefined) {
+			try {
+				source = await readFile(absolute, "utf8");
+			} catch {
+				// Gone or replaced since it was looked at: decide again, as a fresh read would.
+				if (!(await isProjectFile(folder, settings, absolute))) {
+					removeAt(relative);
+					return;
+				}
+				state.facts.set(relative, await readFacts(folder, absolute, settings));
+				changed();
+				return;
+			}
+		}
+		// Text read from disk is always well formed, so an editor's text is made so too: the hash is of what's parsed.
+		source = wellFormed(source);
+		// The same text gives the same facts: a save without changes costs one hash.
+		if (state.facts.get(relative)?.hash === hashOf(source)) return;
+		state.facts.set(relative, await factsFromText(folder, absolute, source, settings));
+		changed();
 	};
 
 	return {
@@ -96,32 +129,27 @@ export async function openProject(options: OpenOptions = {}): Promise<Project> {
 			inTurn(async () => {
 				const { folder, settings } = state;
 				const absolute = path.resolve(folder, file);
-				if (!(await isProjectFile(folder, settings, absolute))) {
-					removeNow(absolute);
-					return;
-				}
 				const relative = relativePath(folder, absolute);
-				let source = text;
-				if (source === undefined) {
-					try {
-						source = await readFile(absolute, "utf8");
-					} catch (error) {
-						// Gone since it was looked at: as a fresh read would find it.
-						if ((error as NodeJS.ErrnoException).code === "ENOENT") {
-							removeNow(absolute);
-							return;
-						}
-						state.facts.set(relative, await readFacts(folder, absolute, settings));
-						changed();
-						return;
-					}
+				if (outside(relative)) return;
+				if (await isProjectFile(folder, settings, absolute)) return readAgain(relative, text);
+				// Not a file of the project: whatever was at this path, or under it, is gone.
+				removeAt(relative);
+				// A folder, a renamed one say: its files as a fresh read lists them.
+				const isFolder = await stat(absolute).then(
+					(stats) => stats.isDirectory(),
+					() => false,
+				);
+				if (!isFolder) return;
+				for (const listed of await listFiles(folder, settings)) {
+					const one = relativePath(folder, listed);
+					if (relative === "" || one.startsWith(`${relative}/`)) await readAgain(one, undefined);
 				}
-				// The same text gives the same facts: a save without changes costs one hash.
-				if (state.facts.get(relative)?.hash === hashOf(source)) return;
-				state.facts.set(relative, await factsFromText(folder, absolute, source, settings));
-				changed();
 			}),
-		remove: (file) => inTurn(async () => removeNow(file)),
+		remove: (file) =>
+			inTurn(async () => {
+				const relative = relativePath(state.folder, path.resolve(state.folder, file));
+				if (!outside(relative)) removeAt(relative);
+			}),
 		reload: () =>
 			inTurn(async () => {
 				state = await readProject(start);
@@ -153,6 +181,14 @@ async function readProject(start: string): Promise<ProjectState> {
 	};
 }
 
+/**
+ * The text with each lone surrogate made U+FFFD, as writing it to disk and reading it back does, so an editor's text
+ * and the saved file give one hash and one parse.
+ */
+function wellFormed(text: string): string {
+	return text.replace(/\p{Surrogate}/gu, "\uFFFD");
+}
+
 function hashOf(text: string): string {
 	return createHash("sha256").update(text).digest("hex");
 }
@@ -178,6 +214,7 @@ export async function factsFromText(
 	settings: Settings,
 ): Promise<FileFacts> {
 	const relative = relativePath(folder, file);
+	text = wellFormed(text);
 	const hash = hashOf(text);
 	const parsed = await parseFile(file, relative, text, folder);
 	if ("notRead" in parsed) return unreadFacts(relative, hash, parsed.notRead);

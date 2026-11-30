@@ -51,6 +51,8 @@ describe("component-names", () => {
 			["different-tags-same-selector", ["error a.css:2:1 b.css:2:1 c.css:2:1"]],
 			// An inline style isn't read, so it can't hide the file's stylesheet.
 			["inline-style-not-read", ["error a.html:3:2 b.css:1:1"]],
+			// A tag names its own class, not an untagged class beside it with the same name.
+			["tag-beside-utility-class", ["error a.css:6:1 b.css:2:1"]],
 		])("%s", async (fixture, expected) => {
 			expect(await findingsIn(fixture)).toEqual(expected);
 		});
@@ -58,6 +60,10 @@ describe("component-names", () => {
 
 	it("warns for a class an @component tag names, beside an attribute root of the same name", async () => {
 		expect(await findingsIn("tagged-class-beside-attribute-root")).toEqual(["warning a.css:2:1 b.css:1:1"]);
+	});
+
+	it("leaves an untagged class out even when a tagged class of the file has its name", async () => {
+		expect(await findingsIn("utility-class-beside-tagged-class")).toEqual(["warning a.css:2:1 b.css:2:1"]);
 	});
 
 	it("warns for scoped root blocks, even when a plain block of the file only holds a scope", async () => {

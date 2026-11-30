@@ -1,0 +1,8 @@
+.card {
+	margin: 0;
+}
+
+/** @component card */
+.other {
+	color: red;
+}

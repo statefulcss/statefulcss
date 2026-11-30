@@ -24,7 +24,7 @@ export function checkComponentNames(graph: ProjectGraph): Finding[] {
 			for (const block of component.rootBlocks) {
 				// A hashed class root ships under another name in every file, so it meets nothing.
 				if (block.isolation === "hashed") continue;
-				if (!namesComponent(block, component, graph.settings)) continue;
+				if (!namesComponent(block, graph.settings)) continue;
 				placed.push({
 					file: file.path,
 					name: component.name,

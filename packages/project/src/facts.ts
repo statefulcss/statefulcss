@@ -53,6 +53,8 @@ export interface RootBlock {
 	readonly identity: RootIdentity;
 	/** What the build does to this rule's root selector, from its sheet and its form. */
 	readonly isolation: Isolation;
+	/** How the component this rule styles got its name: an `@component` tag names a class as a component. */
+	readonly nameFrom: "tag" | "attribute" | "class";
 	readonly at: Location;
 }
 
@@ -100,6 +102,7 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 			.map((identity) => ({
 				identity: identityOf(identity),
 				isolation: isolationOf(identity),
+				nameFrom: component.nameFrom,
 				at: locate.position(identity.at),
 			}));
 		const scopes = component.scopes.flatMap((id) => {

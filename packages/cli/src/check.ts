@@ -121,7 +121,7 @@ export function stylish(project: Project, findings: readonly Finding[], counts: 
 	// A file read but holding syntax that wasn't: a style block with no parser, an `@include`, `#{$name}`.
 	const partly = graph.files.filter((file) => file.notRead === undefined && file.unknowns.length > 0);
 	const read = graph.files.length - unread.length;
-	let summary = `  ${plural(read, "file")} read, ${plural(graph.components.length, "component")}.`;
+	let summary = `  ${plural(read, "file")} read, ${plural(componentCount(graph), "component")}.`;
 	const gaps = [
 		unread.length > 0
 			? `${plural(unread.length, "file")} ${unread.length === 1 ? "wasn't" : "weren't"} read`
@@ -178,11 +178,12 @@ export interface CheckReport {
 /** The run as JSON, for tools. It lists everything, as `--verbose` does for people. */
 export function json(project: Project, findings: readonly Finding[]): string {
 	const graph = project.graph;
+	const defined = new Set(graph.components.map((component) => component.name));
 	const report: CheckReport = {
 		version: 1,
 		project: project.folder,
 		files: graph.files.filter((file) => file.notRead === undefined).length,
-		components: graph.components.length,
+		components: componentCount(graph),
 		findings,
 		notRead: graph.files.flatMap((file) =>
 			file.notRead ? [{ file: file.path, reason: file.notRead.reason, detail: file.notRead.detail }] : [],
@@ -198,7 +199,8 @@ export function json(project: Project, findings: readonly Finding[]): string {
 		),
 		notChecked: graph.files.flatMap((file) =>
 			file.components
-				.filter((component) => component.incomplete.length > 0)
+				// Only a component the project defines: a plain class under attribute roots is none.
+				.filter((component) => component.incomplete.length > 0 && defined.has(component.name))
 				.map((component) => ({
 					component: component.name,
 					file: file.path,
@@ -215,6 +217,11 @@ export function json(project: Project, findings: readonly Finding[]): string {
 		),
 	};
 	return `${JSON.stringify(report, null, 2)}\n`;
+}
+
+/** Every definition counts: two CSS Modules with a `.root` each are two components. */
+function componentCount(graph: Project["graph"]): number {
+	return graph.components.reduce((count, component) => count + component.definitions.length, 0);
 }
 
 async function isFolder(folder: string): Promise<boolean> {

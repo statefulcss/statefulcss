@@ -61,7 +61,7 @@ A file that only styles the parts of a component defined in another file, and a 
 
 **What it prints:** the findings by file, each with its other places, and a summary that always says what wasn't read: files it can't open or parse, and files with syntax it doesn't read, such as an `@include` or `#{$name}`. `--verbose` lists them. None of them changes the exit code.
 
-**`--format json`** prints one JSON object for tools: `version` (1), `project` (the project's folder), the counts of `files` read and `components`, the `findings`, and what wasn't checked: `notRead` (files), `notFullyRead` (syntax in a file that wasn't read) and `notChecked` (components with such syntax). Each finding has its `check`, `severity`, `message`, `at` (a place: `file` from the project's folder, `line`, `column`, `endLine`, `endColumn`) and `related` (its other places, each with a message). `--quiet` leaves warnings out of it too.
+**`--format json`** prints one JSON object for tools: `version` (1), `project` (the project's folder), the counts of `files` read and `components` (each definition counts, so two CSS Modules with a `.root` each are two), the `findings`, and what wasn't checked: `notRead` (files), `notFullyRead` (syntax in a file that wasn't read) and `notChecked` (components with such syntax). Each finding has its `check`, `severity`, `message`, `at` (a place: `file` from the project's folder, `line`, `column`, `endLine`, `endColumn`) and `related` (its other places, each with a message). `--quiet` leaves warnings out of it too. When the run fails (exit code 2), nothing goes to stdout; the reason is on stderr.
 
 **Exit codes:**
 

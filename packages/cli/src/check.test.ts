@@ -50,7 +50,7 @@ describe("statefulcss check", () => {
 				"                also at src/styles/card.css:1:1",
 				"",
 				"✖ 1 error, 0 warnings",
-				"  2 files read, 1 component.",
+				"  2 files read, 2 components.",
 				"",
 			].join("\n"),
 		);
@@ -87,7 +87,7 @@ describe("statefulcss check", () => {
 
 		it("are left out with --quiet, and don't count toward --max-warnings", async () => {
 			const result = await check(folder, "--quiet", "--max-warnings", "0");
-			expect(result).toMatchObject({ code: 0, out: "✔ No problems\n  3 files read, 1 component.\n" });
+			expect(result).toMatchObject({ code: 0, out: "✔ No problems\n  3 files read, 3 components.\n" });
 		});
 	});
 
@@ -196,6 +196,17 @@ describe("statefulcss check", () => {
 					{ component: "card", file: "card.scss", reason: "Holds syntax that wasn't read on the root." },
 				],
 			});
+		});
+
+		it("counts each definition as a component, and lists only defined components as not checked", async () => {
+			const folder = await project({
+				"statefulcss.config.json": '{ "componentRoot": "class" }',
+				"a.module.css": ".root { gap: 0; }\n",
+				"b.module.css": ".root { gap: 0; }\n",
+				"helper.scss": "[data-part='x'] { @include padded; }\n",
+			});
+			const report = JSON.parse((await check(folder, "--format", "json")).out) as Record<string, unknown>;
+			expect(report).toMatchObject({ components: 2, notChecked: [] });
 		});
 
 		it("leaves warnings out with --quiet", async () => {

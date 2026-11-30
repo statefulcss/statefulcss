@@ -54,12 +54,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The lowest Node each published package supports, plus the LTS lines: 22.12.0 for commander's floor
-        # (nothing published needs it since the CLI moved to 22.18.0, so the script only checks it skips),
-        # 22.18.0 for config, core, project and the CLI (the first Node 22 that strips types, so .ts configs load), and
-        # 22.22.2 for the Stylelint plugin (the lowest Node 22 Stylelint 18 supports). The "Protect
-        # Main" ruleset requires these jobs by name, so a change here needs the same change there.
-        node: ["22.12.0", "22.18.0", "22.22.2", "24", "26"]
+        # The lowest Node each published package supports, plus the LTS lines: 22.18.0 for config, core, project and
+        # the CLI (the first Node 22 that strips types, so .ts configs load), and 22.22.2 for the Stylelint plugin
+        # (the lowest Node 22 Stylelint 18 supports). The "Protect Main" ruleset requires these jobs by name, so a
+        # change here needs the same change there.
+        node: ["22.18.0", "22.22.2", "24", "26"]
 
     steps:
       - name: Checkout

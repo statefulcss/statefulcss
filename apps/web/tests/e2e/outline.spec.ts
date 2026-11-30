@@ -4,6 +4,8 @@ import { expect, type Page, test } from "@playwright/test";
 // the reading line. The tests check the order of the outline's links, not their names, so editing
 // the page's content doesn't break them.
 const ROUTE = "/docs/lint-rules/bind-once/";
+// A short page whose first sections are all on screen at the top.
+const SHORT_ROUTE = "/privacy-policy/";
 const LINKS = '[data-component="outline"] a[href^="#"]';
 
 test.use({ viewport: { width: 1280, height: 720 } });
@@ -52,32 +54,33 @@ function parentIndex(page: Page): Promise<number> {
 }
 
 test.describe("outline", () => {
-	test("makes every section current once, in order, while scrolling down", async ({ page }) => {
-		await page.goto(ROUTE);
-		const count = await linkCount(page);
+	for (const route of [ROUTE, SHORT_ROUTE]) {
+		test(`makes every section of ${route} current once, in order, while scrolling down`, async ({ page }) => {
+			await page.goto(route);
+			const count = await linkCount(page);
 
-		const seen = await page.evaluate(async (selector) => {
-			const links = [...document.querySelectorAll(selector)];
-			const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
-			const max = document.documentElement.scrollHeight - innerHeight;
-			const order: number[] = [];
-			for (let y = 0; y <= max + 20; y += 20) {
-				scrollTo({ top: Math.min(y, max), behavior: "instant" });
-				await frame();
-				await frame();
-				const index = links.findIndex((link) => link.hasAttribute("aria-current"));
-				if (order.at(-1) !== index) order.push(index);
+			const seen = await page.evaluate(async (selector) => {
+				const links = [...document.querySelectorAll(selector)];
+				const frame = () => new Promise((resolve) => requestAnimationFrame(resolve));
+				const max = document.documentElement.scrollHeight - innerHeight;
+				const order: number[] = [];
+				for (let y = 0; y <= max + 10; y += 10) {
+					scrollTo({ top: Math.min(y, max), behavior: "instant" });
+					await frame();
+					await frame();
+					const index = links.findIndex((link) => link.hasAttribute("aria-current"));
+					if (order.at(-1) !== index) order.push(index);
+				}
+				return order;
+			}, LINKS);
+
+			expect(seen[0]).toBe(0);
+			expect(seen.at(-1)).toBe(count - 1);
+			for (let index = 1; index < seen.length; index++) {
+				expect(seen[index]).toBe((seen[index - 1] ?? 0) + 1);
 			}
-			return order;
-		}, LINKS);
-
-		// The title is current at the top unless the first heading already starts above the line.
-		expect(seen[0]).toBeLessThanOrEqual(1);
-		expect(seen.at(-1)).toBe(count - 1);
-		for (let index = 1; index < seen.length; index++) {
-			expect(seen[index]).toBe((seen[index - 1] ?? 0) + 1);
-		}
-	});
+		});
+	}
 
 	test("keeps a clicked section current until the visitor scrolls", async ({ page }) => {
 		await page.goto(ROUTE);
@@ -154,6 +157,22 @@ test.describe("outline", () => {
 
 		await page.mouse.move(640, 400);
 		await page.mouse.wheel(0, -200);
+		await settle(page);
+
+		expect(await currentIndex(page)).toBe(0);
+	});
+
+	test("keeps the title current through a bounce at the top", async ({ page }) => {
+		await page.goto(ROUTE);
+		await page.locator(LINKS).first().click();
+		await settle(page);
+		expect(await currentIndex(page)).toBe(0);
+
+		// Safari's bounce: a wheel, then scroll events while the page stays at the top.
+		await page.evaluate(() => {
+			dispatchEvent(new WheelEvent("wheel"));
+			dispatchEvent(new Event("scroll"));
+		});
 		await settle(page);
 
 		expect(await currentIndex(page)).toBe(0);

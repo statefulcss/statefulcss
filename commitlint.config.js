@@ -5,7 +5,7 @@ export default {
 		"scope-enum": [
 			2,
 			"always",
-			["repo", "web", "cli", "stylelint", "config", "core", "eslint-config", "tsconfig"],
+			["repo", "web", "cli", "stylelint", "config", "core", "project", "eslint-config", "tsconfig"],
 		],
 	},
 };

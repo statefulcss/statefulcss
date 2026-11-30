@@ -1,0 +1,85 @@
+// A project: the folder of one `statefulcss.config`, and every file under it that the config's globs match.
+import { createHash } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+
+import { findConfig, type Settings } from "@statefulcss/config";
+import { analyze } from "@statefulcss/core";
+
+import { checkComponentNames } from "./checks/component-names.js";
+import type { Finding } from "./checks/finding.js";
+import { factsOf, type FileFacts, unreadFacts } from "./facts.js";
+import { listFiles, relativePath } from "./files.js";
+import { joinGraph, type ProjectGraph } from "./graph.js";
+import { parseFile } from "./parse.js";
+
+export interface OpenOptions {
+	/** Where to look for the config, up from here. Default: the working directory. */
+	readonly folder?: string;
+}
+
+export interface Project {
+	/** Absolute: the config's folder, or with no config, the folder the search started from. */
+	readonly folder: string;
+	/** The config file the settings came from; undefined with none. */
+	readonly configFile: string | undefined;
+	readonly settings: Settings;
+	readonly graph: ProjectGraph;
+	/** Every check's findings, from the current graph, in the order of their places. */
+	findings(): Finding[];
+}
+
+/**
+ * Finds the config, lists the project's files and reads them all. A file that can't be read is in the graph with its
+ * reason; nothing in it reaches the indexes.
+ *
+ * @throws {ConfigError} When the config can't be read or checked.
+ */
+export async function openProject(options: OpenOptions = {}): Promise<Project> {
+	const start = path.resolve(options.folder ?? process.cwd());
+	// The search starts in a folder's own files, so it asks from a file inside it.
+	const found = await findConfig(path.join(start, "statefulcss.config.json"));
+	const folder = found.file ? found.folder : start;
+	const settings = found.settings;
+
+	const files = await listFiles(folder, settings, found.file);
+	const facts = await Promise.all(files.map((file) => readFacts(folder, file, settings)));
+	const graph = joinGraph(folder, settings, facts);
+	let findings: Finding[] | undefined;
+
+	return {
+		folder,
+		configFile: found.file,
+		settings,
+		graph,
+		findings: () => (findings ??= [...checkComponentNames(graph)].sort(byPlace)),
+	};
+}
+
+/** One file's facts, from its text on disk. */
+export async function readFacts(folder: string, file: string, settings: Settings): Promise<FileFacts> {
+	const text = await readFile(file, "utf8");
+	return factsFromText(folder, file, text, settings);
+}
+
+/** One file's facts, from its text: saved, or as an editor or a bundler holds it. */
+export async function factsFromText(
+	folder: string,
+	file: string,
+	text: string,
+	settings: Settings,
+): Promise<FileFacts> {
+	const relative = relativePath(folder, file);
+	const hash = createHash("sha256").update(text).digest("hex");
+	const parsed = await parseFile(file, relative, text);
+	if ("notRead" in parsed) return unreadFacts(relative, hash, parsed.notRead);
+	return factsOf(analyze(parsed.root, settings), relative, hash, text);
+}
+
+function byPlace(a: Finding, b: Finding): number {
+	return (
+		(a.at.file < b.at.file ? -1 : a.at.file > b.at.file ? 1 : 0) ||
+		a.at.line - b.at.line ||
+		a.at.column - b.at.column
+	);
+}

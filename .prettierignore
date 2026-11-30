@@ -28,3 +28,6 @@ cloudflare-env.d.ts
 # Misc
 .gitignore
 .prettierignore
+
+# A fixture that is broken CSS on purpose
+packages/project/fixtures/component-names/syntax-error/

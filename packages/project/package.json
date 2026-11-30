@@ -1,0 +1,76 @@
+{
+	"name": "@statefulcss/project",
+	"version": "0.0.4",
+	"type": "module",
+	"license": "MIT",
+	"description": "Reads a whole Stateful CSS project and checks what spans its files, for the Stateful CSS tools",
+	"author": {
+		"name": "Ömer Balyalı",
+		"email": "git@omerbalyali.com",
+		"url": "https://omerbalyali.com"
+	},
+	"homepage": "https://statefulcss.com",
+	"keywords": [
+		"statefulcss",
+		"stateful-css",
+		"css",
+		"postcss"
+	],
+	"repository": {
+		"type": "git",
+		"url": "git+https://github.com/statefulcss/statefulcss.git",
+		"directory": "packages/project"
+	},
+	"bugs": {
+		"url": "https://github.com/statefulcss/statefulcss/issues"
+	},
+	"publishConfig": {
+		"access": "public"
+	},
+	"engines": {
+		"node": ">=22.18.0"
+	},
+	"sideEffects": false,
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"default": "./dist/index.js"
+		}
+	},
+	"files": [
+		"dist",
+		"README.md",
+		"LICENSE"
+	],
+	"scripts": {
+		"build": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && tsc -p tsconfig.build.json",
+		"dev": "tsc -p tsconfig.build.json --watch",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"lint": "eslint --max-warnings 0",
+		"check-types": "tsc --noEmit"
+	},
+	"dependencies": {
+		"@statefulcss/config": "workspace:*",
+		"@statefulcss/core": "workspace:*",
+		"postcss": "^8.5.34",
+		"postcss-html": "catalog:"
+	},
+	"peerDependencies": {
+		"postcss-scss": "^4.0.9"
+	},
+	"peerDependenciesMeta": {
+		"postcss-scss": {
+			"optional": true
+		}
+	},
+	"devDependencies": {
+		"@repo/eslint-config": "workspace:*",
+		"@repo/tsconfig": "workspace:*",
+		"@types/node": "catalog:",
+		"eslint": "catalog:",
+		"postcss-scss": "^4.0.9",
+		"typescript": "catalog:",
+		"vitest": "catalog:"
+	}
+}

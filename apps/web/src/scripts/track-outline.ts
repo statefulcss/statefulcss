@@ -10,15 +10,22 @@ function maxScroll(): number {
 	return document.documentElement.scrollHeight - innerHeight;
 }
 
-// Middle of the visible area. Slides down near the end, so the last sections still count.
+// The middle of the visible area. Near either end of the page it slides to that edge, so the
+// first and last sections each become current in turn.
 function readingLine(): number | undefined {
 	const max = maxScroll();
 	if (max <= 0) return undefined;
-	const middle = (landingLine() + innerHeight) / 2;
-	const rest = innerHeight - middle;
-	const slide = Math.min(rest, max);
-	const left = Math.max(max - scrollY, 0);
-	return left >= slide ? middle : middle + rest * (1 - left / slide);
+	const top = landingLine();
+	const middle = (top + innerHeight) / 2;
+	const up = middle - top;
+	const down = innerHeight - middle;
+	// On a short page, the two slides share the scroll range.
+	const scale = Math.min(1, max / (up + down));
+	const y = scrollTop();
+	const left = max - y;
+	if (y < up * scale) return top + up * (y / (up * scale));
+	if (left < down * scale) return innerHeight - down * (left / (down * scale));
+	return middle;
 }
 
 function currentId(ids: string[]): string | undefined {
@@ -29,7 +36,7 @@ function currentId(ids: string[]): string | undefined {
 	for (const id of ids) {
 		const heading = document.getElementById(id);
 		if (!heading) continue;
-		if (heading.getBoundingClientRect().top > line) break;
+		if (heading.getBoundingClientRect().top > line + 1) break;
 		current = id;
 	}
 	return current;
@@ -46,6 +53,11 @@ function landedOn(id: string): boolean {
 	return atEnd && top > line && top < innerHeight;
 }
 
+// Safari reports positions past either end while the page bounces.
+function scrollTop(): number {
+	return Math.min(Math.max(scrollY, 0), Math.max(maxScroll(), 0));
+}
+
 function hashId(): string {
 	return decodeURIComponent(location.hash.slice(1));
 }
@@ -57,13 +69,19 @@ export function trackOutline(outline: Element): () => void {
 	// A clicked or linked heading stays current until the visitor scrolls.
 	let pinned = ids.includes(hashId()) && landedOn(hashId()) ? hashId() : undefined;
 	let shown: string | undefined;
-	let lastY = scrollY;
+	let lastY = scrollTop();
+	let resized = false;
 	let frame = 0;
 
 	const update = () => {
 		frame = 0;
-		const direction = Math.sign(scrollY - lastY);
-		lastY = scrollY;
+		const y = scrollTop();
+		const direction = Math.sign(y - lastY);
+		lastY = y;
+
+		// A scroll event that didn't move the page, like Safari's bounce, changes nothing.
+		if (!pinned && direction === 0 && !resized && shown !== undefined) return;
+		resized = false;
 		let id = pinned ?? currentId(ids);
 
 		// Never move against the scroll: after a click, the rule can be one heading ahead.
@@ -98,6 +116,10 @@ export function trackOutline(outline: Element): () => void {
 	const release = () => {
 		pinned = undefined;
 	};
+	const onResize = () => {
+		resized = true;
+		schedule();
+	};
 	const releaseOnKey = (event: KeyboardEvent) => {
 		if (SCROLL_KEYS.has(event.key)) release();
 	};
@@ -118,7 +140,7 @@ export function trackOutline(outline: Element): () => void {
 	};
 
 	addEventListener("scroll", onScroll, { passive: true });
-	addEventListener("resize", schedule);
+	addEventListener("resize", onResize);
 	addEventListener("wheel", release, { passive: true });
 	addEventListener("touchstart", release, { passive: true });
 	addEventListener("pointerdown", release);
@@ -129,7 +151,7 @@ export function trackOutline(outline: Element): () => void {
 
 	return () => {
 		removeEventListener("scroll", onScroll);
-		removeEventListener("resize", schedule);
+		removeEventListener("resize", onResize);
 		removeEventListener("wheel", release);
 		removeEventListener("touchstart", release);
 		removeEventListener("pointerdown", release);

@@ -523,4 +523,46 @@ describe("recommended in Astro and Svelte components", () => {
 			[path.join("src", "global.astro")]: [],
 		});
 	});
+
+	it("reads a Vue file's plain and scoped <style> as one file holding the root block", async () => {
+		const split = `
+			<template><div class="tabs" data-component></div></template>
+			<style>
+			.tabs {
+				--p-list-gap: 0;
+				&[data-size="large"] { --p-list-gap: 1rem; }
+			}
+			</style>
+			<style scoped>
+			@scope (.tabs) to ([data-component]) {
+				[data-part="list"] { gap: var(--p-list-gap); }
+			}
+			</style>
+		`;
+		const alone = (style: string, limit: string) => `
+			<div class="tabs" data-component></div>
+			${style}
+			@scope (.tabs) to (${limit}) {
+				[data-part="list"] { gap: 0; }
+			}
+			</style>
+		`;
+		expect(
+			await lintFiles(
+				project(),
+				{
+					"src/split.vue": split,
+					"src/alone.vue": `<template><div></div></template>\n${alone("<style scoped>", "[data-component]")}`,
+					"src/alone.astro": alone("<style>", ":global([data-component])"),
+					"src/alone.svelte": alone("<style>", "[data-component]"),
+				},
+				components,
+			),
+		).toEqual({
+			[path.join("src", "split.vue")]: [],
+			[path.join("src", "alone.vue")]: ["5: statefulcss/parts-in-scope"],
+			[path.join("src", "alone.astro")]: ["3: statefulcss/parts-in-scope"],
+			[path.join("src", "alone.svelte")]: ["3: statefulcss/parts-in-scope"],
+		});
+	});
 });

@@ -1,9 +1,11 @@
 // `parts-in-scope` (rule 9): a component's parts are styled only inside its `@scope (root) to ([data-component])`,
 // written after its root block, and inside that scope `:scope` appears only as `:scope >`. The root is written in the
-// form the `componentRoot` setting names: the component attribute, or a class.
+// form the `componentRoot` setting names: the component attribute, or a class. The scope is in the file that holds the
+// root block.
 import type { Settings } from "@statefulcss/config";
 import type { Block, Component, Condition, Element, Model, Position, Scope, Step } from "@statefulcss/core";
 
+import { rootInFile, unknownOutsideBlocks } from "../root-block.js";
 import { defineRule, type Finding } from "../rule.js";
 
 const messages = {
@@ -58,6 +60,8 @@ const messages = {
 		`Unexpected "@scope" inside a rule. Write the component's scope after its root block.`,
 	beforeRootBlock: (root: string) =>
 		`Unexpected scope of "${root}" before its root block. Move it after the root block.`,
+	rootElsewhere: (name: string) =>
+		`Style the parts of "${name}" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
 	nestingChild: () =>
 		`Expected ":scope >" instead of "& >" inside a scope. Change it by hand, then check which rules it now beats.`,
 	nestingDescendant: () =>
@@ -558,8 +562,13 @@ function hostedBy(model: Model, blocks: readonly Block[]): string | undefined {
 	return names.size === 1 ? only : undefined;
 }
 
-/** Every `@scope`: where it's written, and its limit. Only a component's scope is checked. */
+/**
+ * Every `@scope`: where it's written, and its limit. Only a component's scope is checked. A component's parts are
+ * styled in the file that holds its root block, so a scope with no root block in its file is reported, unless syntax
+ * core can't read outside any block may write that root block.
+ */
 function checkScopes(model: Model, settings: Settings, report: Report): void {
+	const unknownRoot = unknownOutsideBlocks(model);
 	const plain = `to ([${settings.componentAttribute}])`;
 	// Astro adds the file's scope to a scoped `<style>`'s limit; `:global()` keeps it as written.
 	const global = `to (:global([${settings.componentAttribute}]))`;
@@ -575,6 +584,8 @@ function checkScopes(model: Model, settings: Settings, report: Report): void {
 			continue;
 		}
 		if (!component) continue;
+		if (!unknownRoot && !rootInFile(model, component))
+			report({ message: "rootElsewhere", args: [component.name], at });
 		const root = scope.root ?? rootOf(component, settings);
 		const limit = `to (${scope.limit})`;
 		const limitAt = limitOf(scope) ?? at;

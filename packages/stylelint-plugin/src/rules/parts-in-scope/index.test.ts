@@ -11,6 +11,7 @@ testRule(partsInScope, {
 		{
 			description: "the Button's icon inside its scope",
 			code: `
+				.button { }
 				@scope (.button) to ([data-component]) {
 					[data-part="icon"] { inline-size: 1em; }
 				}
@@ -19,6 +20,7 @@ testRule(partsInScope, {
 		{
 			description: "a scope limited by the component attribute",
 			code: `
+				.card { }
 				@scope (.card) to ([data-component]) {
 					[data-part="title"] { font-weight: 600; }
 				}
@@ -76,6 +78,7 @@ testRule(partsInScope, {
 		{
 			description: ":scope before a part and & > before a class rule they compete with",
 			code: `
+				.card { }
 				@scope (.card) to ([data-component]) {
 					p { color: red; }
 					.caption { color: blue; }
@@ -87,6 +90,7 @@ testRule(partsInScope, {
 		{
 			description: "a part after :scope + or & ~, a sibling of the root",
 			code: `
+				.card { }
 				@scope (.card) to ([data-component]) {
 					[data-part="icon"] { color: red; }
 					:scope > [data-part="label"] { color: blue; }
@@ -100,7 +104,10 @@ testRule(partsInScope, {
 		// The fixed forms of the checks the README lists without a case.
 		{
 			description: ":scope > inside a scope",
-			code: `@scope (.button) to ([data-component]) { :scope > [data-part="icon"] { inline-size: 1em; } }`,
+			code: `
+				.button { }
+				@scope (.button) to ([data-component]) { :scope > [data-part="icon"] { inline-size: 1em; } }
+			`,
 		},
 		{
 			description: "a variant that writes a part variable on the root",
@@ -119,6 +126,7 @@ testRule(partsInScope, {
 		{
 			description: "the part alone, or :scope > for a direct child",
 			code: `
+				.button { }
 				@scope (.button) to ([data-component]) {
 					[data-part="icon"] { inline-size: 1em; }
 					:scope > [data-part="label"] { color: red; }
@@ -129,6 +137,7 @@ testRule(partsInScope, {
 		{
 			description: "a part with a state of its own, and a part's pseudo-element",
 			code: `
+				.tabs { }
 				@scope (.tabs) to ([data-component]) {
 					[data-part="tab"] { &[aria-selected="true"] { color: blue; } &::after:hover { opacity: 1; } }
 					:scope > [data-part="tab"]:hover { color: red; }
@@ -166,6 +175,19 @@ testRule(partsInScope, {
 		},
 	],
 	reject: [
+		{
+			description: "a scope written from a class, with no root block in the file",
+			code: `@scope (.tabs) to ([data-component]) { [data-part="list"] { display: flex; } }`,
+			warnings: [
+				{
+					message: `Style the parts of "tabs" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
+					line: 1,
+					column: 8,
+					endLine: 1,
+					endColumn: 37,
+				},
+			],
+		},
 		// The README's Reported cases.
 		{
 			description: "the Button's icon outside its scope",
@@ -197,6 +219,7 @@ testRule(partsInScope, {
 		{
 			description: "a scope limited by any class",
 			code: `
+				.card { }
 				@scope (.card) to ([class]) {
 					[data-part="title"] { font-weight: 600; }
 				}
@@ -204,9 +227,9 @@ testRule(partsInScope, {
 			warnings: [
 				{
 					message: `Unexpected limit "to ([class])" on the scope of ".card". Limit it with "to ([data-component])".`,
-					line: 1,
+					line: 2,
 					column: 16,
-					endLine: 1,
+					endLine: 2,
 					endColumn: 28,
 				},
 			],
@@ -312,13 +335,16 @@ testRule(partsInScope, {
 		},
 		{
 			description: "& > inside a scope",
-			code: `@scope (.button) to ([data-component]) { & > [data-part="icon"] { inline-size: 1em; } }`,
+			code: `
+				.button { }
+				@scope (.button) to ([data-component]) { & > [data-part="icon"] { inline-size: 1em; } }
+			`,
 			warnings: [
 				{
 					message: `Expected ":scope >" instead of "& >" inside a scope. Change it by hand, then check which rules it now beats.`,
-					line: 1,
+					line: 2,
 					column: 42,
-					endLine: 1,
+					endLine: 2,
 					endColumn: 43,
 				},
 			],
@@ -327,6 +353,7 @@ testRule(partsInScope, {
 		{
 			description: ":scope before a part and & > before a class rule they compete with",
 			code: `
+				.card { }
 				@scope (.card) to ([data-component]) {
 					:scope p { color: red; }
 					.caption { color: blue; }
@@ -337,16 +364,16 @@ testRule(partsInScope, {
 			warnings: [
 				{
 					message: `Unexpected ":scope" before a descendant inside a scope. Remove ":scope " and select the descendant on its own, then check it still beats the rules it did.`,
-					line: 2,
+					line: 3,
 					column: 2,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 8,
 				},
 				{
 					message: `Expected ":scope >" instead of "& >" inside a scope. Change it by hand, then check which rules it now beats.`,
-					line: 4,
+					line: 5,
 					column: 2,
-					endLine: 4,
+					endLine: 5,
 					endColumn: 3,
 				},
 			],
@@ -355,6 +382,7 @@ testRule(partsInScope, {
 		{
 			description: "a part after :scope + or & ~, a sibling of the root",
 			code: `
+				.card { }
 				@scope (.card) to ([data-component]) {
 					:scope + [data-part="icon"] { color: red; }
 					& ~ [data-part="icon"] { color: blue; }
@@ -364,23 +392,23 @@ testRule(partsInScope, {
 			warnings: [
 				{
 					message: `Unexpected ":scope +" inside a scope: it selects a sibling of the component root, outside the scope. Select a part inside the root instead.`,
-					line: 2,
+					line: 3,
 					column: 2,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 10,
 				},
 				{
 					message: `Unexpected "& ~" inside a scope: it selects a sibling of the component root, outside the scope. Select a part inside the root instead.`,
-					line: 3,
+					line: 4,
 					column: 2,
-					endLine: 3,
+					endLine: 4,
 					endColumn: 5,
 				},
 				{
 					message: `Unexpected ":scope ~" inside a scope: it selects a sibling of the component root, outside the scope. Select a part inside the root instead.`,
-					line: 4,
+					line: 5,
 					column: 2,
-					endLine: 4,
+					endLine: 5,
 					endColumn: 10,
 				},
 			],
@@ -414,6 +442,7 @@ testRule(partsInScope, {
 		{
 			description: "& before a part inside a scope",
 			code: `
+				.button { }
 				@scope (.button) to ([data-component]) {
 					& [data-part="icon"] { inline-size: 1em; }
 					[data-part="badge"], &  /* note */  [data-part="label"] { color: red; }
@@ -422,16 +451,16 @@ testRule(partsInScope, {
 			warnings: [
 				{
 					message: `Unexpected "&" before a descendant inside a scope. Remove "& " and select the descendant on its own, then check it still beats the rules it did.`,
-					line: 2,
+					line: 3,
 					column: 2,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 3,
 				},
 				{
 					message: `Unexpected "&" before a descendant inside a scope. Remove "& " and select the descendant on its own, then check it still beats the rules it did.`,
-					line: 3,
+					line: 4,
 					column: 23,
-					endLine: 3,
+					endLine: 4,
 					endColumn: 24,
 				},
 			],
@@ -439,6 +468,7 @@ testRule(partsInScope, {
 		{
 			description: ":scope with a space before a part, and before content",
 			code: `
+				.button { }
 				@scope (.button) to ([data-component]) {
 					:scope [data-part="icon"] { inline-size: 1em; }
 					:scope [data-part="label"]:hover { color: red; }
@@ -446,13 +476,6 @@ testRule(partsInScope, {
 				}
 			`,
 			warnings: [
-				{
-					message: `Unexpected ":scope" before a descendant inside a scope. Remove ":scope " and select the descendant on its own, then check it still beats the rules it did.`,
-					line: 2,
-					column: 2,
-					endLine: 2,
-					endColumn: 8,
-				},
 				{
 					message: `Unexpected ":scope" before a descendant inside a scope. Remove ":scope " and select the descendant on its own, then check it still beats the rules it did.`,
 					line: 3,
@@ -467,17 +490,27 @@ testRule(partsInScope, {
 					endLine: 4,
 					endColumn: 8,
 				},
+				{
+					message: `Unexpected ":scope" before a descendant inside a scope. Remove ":scope " and select the descendant on its own, then check it still beats the rules it did.`,
+					line: 5,
+					column: 2,
+					endLine: 5,
+					endColumn: 8,
+				},
 			],
 		},
 		{
 			description: ":scope before a part that :where() wraps",
-			code: `@scope (.button) to ([data-component]) { :scope :where([data-part="icon"]) { inline-size: 1em; } }`,
+			code: `
+				.button { }
+				@scope (.button) to ([data-component]) { :scope :where([data-part="icon"]) { inline-size: 1em; } }
+			`,
 			warnings: [
 				{
 					message: `Unexpected ":scope" before a descendant inside a scope. Remove ":scope " and select the descendant on its own, then check it still beats the rules it did.`,
-					line: 1,
+					line: 2,
 					column: 42,
-					endLine: 1,
+					endLine: 2,
 					endColumn: 48,
 				},
 			],
@@ -485,6 +518,7 @@ testRule(partsInScope, {
 		{
 			description: ":scope with an attribute, a variant selecting a part",
 			code: `
+				.button { }
 				@scope (.button) to ([data-component]) {
 					:scope[data-size="small"] [data-part="icon"] { inline-size: 12px; }
 				}
@@ -492,9 +526,9 @@ testRule(partsInScope, {
 			warnings: [
 				{
 					message: `Unexpected "[data-size="small"]" on the scope's root, selecting inside it. Write "[data-size="small"]" in the root block, setting part variables that the parts read.`,
-					line: 2,
+					line: 3,
 					column: 8,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 27,
 				},
 			],
@@ -537,6 +571,7 @@ testRule(partsInScope, {
 		{
 			description: "a root variant, and a state of the root's pseudo-element, written inside the scope",
 			code: `
+				.button { }
 				@scope (.button) to ([data-component]) {
 					:scope[data-size="small"] { gap: 0; }
 					:scope:hover::after { opacity: 1; }
@@ -546,23 +581,23 @@ testRule(partsInScope, {
 			warnings: [
 				{
 					message: `Unexpected "[data-size="small"]" on the scope's root. Write the root's variants and states in its root block.`,
-					line: 2,
+					line: 3,
 					column: 8,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 27,
 				},
 				{
 					message: `Unexpected ":hover" on the scope's root. Write the root's variants and states in its root block.`,
-					line: 3,
+					line: 4,
 					column: 8,
-					endLine: 3,
+					endLine: 4,
 					endColumn: 14,
 				},
 				{
 					message: `Unexpected ":focus-visible" on the scope's root. Write the root's variants and states in its root block.`,
-					line: 4,
+					line: 5,
 					column: 37,
-					endLine: 4,
+					endLine: 5,
 					endColumn: 51,
 				},
 			],
@@ -851,22 +886,23 @@ testRule(partsInScope, {
 		{
 			description: "a condition core can't classify on the scope's root, in the scope and in its prelude",
 			code: `
+				.card { } .button { }
 				@scope (.card) to ([data-component]) { &:not(.quiet) > [data-part="icon"] { color: red; } }
 				@scope (.button:not(.quiet)) to ([data-component]) { [data-part="icon"] { color: red; } }
 			`,
 			warnings: [
 				{
 					message: `Unexpected ":not(.quiet)" on the scope's root, selecting inside it. Write ":not(.quiet)" in the root block, setting part variables that the parts read.`,
-					line: 1,
+					line: 2,
 					column: 41,
-					endLine: 1,
+					endLine: 2,
 					endColumn: 53,
 				},
 				{
 					message: `Unexpected ":not(.quiet)" on the scope's root, selecting inside it. Write ":not(.quiet)" in the root block, setting part variables that the parts read.`,
-					line: 2,
+					line: 3,
 					column: 16,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 28,
 				},
 			],
@@ -874,22 +910,23 @@ testRule(partsInScope, {
 		{
 			description: "two conditions on the scope's root, quoted whole, in the scope and in its prelude",
 			code: `
+				.card { } .button { }
 				@scope (.card) to ([data-component]) { :scope[data-tone="muted"]:hover [data-part="icon"] { color: red; } }
 				@scope (.button[data-tone="muted"]:hover) to ([data-component]) { [data-part="icon"] { color: red; } }
 			`,
 			warnings: [
 				{
 					message: `Unexpected "[data-tone="muted"]:hover" on the scope's root, selecting inside it. Write "[data-tone="muted"]:hover" in the root block, setting part variables that the parts read.`,
-					line: 1,
+					line: 2,
 					column: 46,
-					endLine: 1,
+					endLine: 2,
 					endColumn: 71,
 				},
 				{
 					message: `Unexpected "[data-tone="muted"]:hover" on the scope's root, selecting inside it. Write "[data-tone="muted"]:hover" in the root block, setting part variables that the parts read.`,
-					line: 2,
+					line: 3,
 					column: 16,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 41,
 				},
 			],
@@ -898,22 +935,23 @@ testRule(partsInScope, {
 		{
 			description: "a condition inside :where() after a state, quoted with its brackets closed",
 			code: `
+				.card { } .button { }
 				@scope (.card) to ([data-component]) { :scope:hover:where(:not(:disabled, [inert])) > [data-part="icon"] { color: red; } }
 				@scope (.button:hover:where(:not(:disabled, [inert]))) to ([data-component]) { [data-part="icon"] { color: red; } }
 			`,
 			warnings: [
 				{
 					message: `Unexpected ":hover:where(:not(:disabled, [inert]))" on the scope's root, selecting inside it. Write ":hover:where(:not(:disabled, [inert]))" in the root block, setting part variables that the parts read.`,
-					line: 1,
+					line: 2,
 					column: 46,
-					endLine: 1,
+					endLine: 2,
 					endColumn: 84,
 				},
 				{
 					message: `Unexpected ":hover:where(:not(:disabled, [inert]))" on the scope's root, selecting inside it. Write ":hover:where(:not(:disabled, [inert]))" in the root block, setting part variables that the parts read.`,
-					line: 2,
+					line: 3,
 					column: 16,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 54,
 				},
 			],
@@ -921,22 +959,23 @@ testRule(partsInScope, {
 		{
 			description: "a condition inside :where() before a state, quoted from the start of :where(",
 			code: `
+				.card { } .button { }
 				@scope (.card) to ([data-component]) { :scope:where(:not(:disabled, [inert])):hover > [data-part="icon"] { color: red; } }
 				@scope (.button:where(:not(:disabled, [inert])):hover) to ([data-component]) { [data-part="icon"] { color: red; } }
 			`,
 			warnings: [
 				{
 					message: `Unexpected ":where(:not(:disabled, [inert])):hover" on the scope's root, selecting inside it. Write ":where(:not(:disabled, [inert])):hover" in the root block, setting part variables that the parts read.`,
-					line: 1,
+					line: 2,
 					column: 46,
-					endLine: 1,
+					endLine: 2,
 					endColumn: 84,
 				},
 				{
 					message: `Unexpected ":where(:not(:disabled, [inert])):hover" on the scope's root, selecting inside it. Write ":where(:not(:disabled, [inert])):hover" in the root block, setting part variables that the parts read.`,
-					line: 2,
+					line: 3,
 					column: 16,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 54,
 				},
 			],
@@ -944,13 +983,16 @@ testRule(partsInScope, {
 		// The selector is checked, not the body.
 		{
 			description: "a condition in the scope's own root, over a rule that holds only an @include",
-			code: `@scope (.card:hover) to ([data-component]) { [data-part="icon"] { @include paint; } }`,
+			code: `
+				.card { }
+				@scope (.card:hover) to ([data-component]) { [data-part="icon"] { @include paint; } }
+			`,
 			warnings: [
 				{
 					message: `Unexpected ":hover" on the scope's root, selecting inside it. Write ":hover" in the root block, setting part variables that the parts read.`,
-					line: 1,
+					line: 2,
 					column: 14,
-					endLine: 1,
+					endLine: 2,
 					endColumn: 20,
 				},
 			],
@@ -958,6 +1000,7 @@ testRule(partsInScope, {
 		{
 			description: ":scope before a part, with only an @include, and with nothing",
 			code: `
+				.card { }
 				@scope (.card) to ([data-component]) {
 					:scope [data-part="icon"] { @include paint; }
 					:scope [data-part="label"] { }
@@ -966,16 +1009,16 @@ testRule(partsInScope, {
 			warnings: [
 				{
 					message: `Unexpected ":scope" before a descendant inside a scope. Remove ":scope " and select the descendant on its own, then check it still beats the rules it did.`,
-					line: 2,
+					line: 3,
 					column: 2,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 8,
 				},
 				{
 					message: `Unexpected ":scope" before a descendant inside a scope. Remove ":scope " and select the descendant on its own, then check it still beats the rules it did.`,
-					line: 3,
+					line: 4,
 					column: 2,
-					endLine: 3,
+					endLine: 4,
 					endColumn: 8,
 				},
 			],
@@ -997,6 +1040,7 @@ testRule(partsInScope, {
 		{
 			description: "a comment between :scope and the part, and one after &",
 			code: `
+				.card { }
 				@scope (.card) to ([data-component]) {
 					:scope /* keep */ [data-part="icon"] { color: red; }
 					& /* keep */ > [data-part="tab"] { color: red; }
@@ -1005,16 +1049,16 @@ testRule(partsInScope, {
 			warnings: [
 				{
 					message: `Unexpected ":scope" before a descendant inside a scope. Remove ":scope " and select the descendant on its own, then check it still beats the rules it did.`,
-					line: 2,
+					line: 3,
 					column: 2,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 8,
 				},
 				{
 					message: `Expected ":scope >" instead of "& >" inside a scope. Change it by hand, then check which rules it now beats.`,
-					line: 3,
+					line: 4,
 					column: 2,
-					endLine: 3,
+					endLine: 4,
 					endColumn: 3,
 				},
 			],
@@ -1022,6 +1066,7 @@ testRule(partsInScope, {
 		{
 			description: "a line comment between :scope and the part",
 			code: `
+				.card { }
 				@scope (.card) to ([data-component]) {
 					:scope // keep
 					[data-part="icon"] { color: red; }
@@ -1031,9 +1076,9 @@ testRule(partsInScope, {
 			warnings: [
 				{
 					message: `Unexpected ":scope" before a descendant inside a scope. Remove ":scope " and select the descendant on its own, then check it still beats the rules it did.`,
-					line: 2,
+					line: 3,
 					column: 2,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 8,
 				},
 			],
@@ -1041,6 +1086,7 @@ testRule(partsInScope, {
 		{
 			description: "an & written in an outer rule",
 			code: `
+				.card { }
 				@scope (.card) to ([data-component]) {
 					& { & [data-part="icon"] { color: red; } & > [data-part="tab"] { color: red; } }
 				}
@@ -1048,16 +1094,16 @@ testRule(partsInScope, {
 			warnings: [
 				{
 					message: `Unexpected "&" before a descendant inside a scope. Remove "& " and select the descendant on its own, then check it still beats the rules it did.`,
-					line: 2,
+					line: 3,
 					column: 2,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 3,
 				},
 				{
 					message: `Expected ":scope >" instead of "& >" inside a scope. Change it by hand, then check which rules it now beats.`,
-					line: 2,
+					line: 3,
 					column: 2,
-					endLine: 2,
+					endLine: 3,
 					endColumn: 3,
 				},
 			],
@@ -1096,7 +1142,10 @@ testRule(partsInScope, {
 	accept: [
 		{
 			description: "the project's own attribute names",
-			code: `@scope (.tabs) to ([data-ui]) { [data-piece="list"] { display: flex; } }`,
+			code: `
+				.tabs { }
+				@scope (.tabs) to ([data-ui]) { [data-piece="list"] { display: flex; } }
+			`,
 		},
 	],
 	reject: [
@@ -1138,8 +1187,26 @@ testRule(partsInScope, {
 			`,
 		},
 		{
-			description: "a file that styles a component's parts with no root block",
-			code: `@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }`,
+			description: "a root block inside a query, before the scope",
+			code: `
+				@media (width > 40rem) { [data-component="tabs"] { display: grid; } }
+				@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }
+			`,
+		},
+		{
+			description: "an @include outside any block, which may write the root block",
+			code: `
+				@include tabs-root;
+				@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }
+			`,
+		},
+		{
+			description: "a rule whose selector core can't read, which may be the root block",
+			code: `
+				#{$tabs} { display: grid; }
+				@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }
+			`,
+			skip: { css: "interpolation is SCSS", vue: "interpolation is SCSS" },
 		},
 		{
 			description: "a utility class, and a class inside the scope",
@@ -1172,6 +1239,48 @@ testRule(partsInScope, {
 		},
 	],
 	reject: [
+		{
+			description: "a scope for a component whose root block isn't in the file",
+			code: `@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }`,
+			warnings: [
+				{
+					message: `Style the parts of "tabs" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
+					line: 1,
+					column: 8,
+					endLine: 1,
+					endColumn: 55,
+				},
+			],
+		},
+		{
+			description: "an @include inside the scope, which can't write the root block",
+			code: `@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { @include row; } }`,
+			warnings: [
+				{
+					message: `Style the parts of "tabs" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
+					line: 1,
+					column: 8,
+					endLine: 1,
+					endColumn: 55,
+				},
+			],
+		},
+		{
+			description: "a root block for another component only",
+			code: `
+				[data-component="tab"] { display: grid; }
+				@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }
+			`,
+			warnings: [
+				{
+					message: `Style the parts of "tabs" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
+					line: 2,
+					column: 8,
+					endLine: 2,
+					endColumn: 55,
+				},
+			],
+		},
 		{
 			description: "a class root block and a class scope, each reported where it's written",
 			code: `

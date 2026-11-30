@@ -120,6 +120,28 @@ describe("Svelte files", () => {
 			]);
 		});
 
+		it("reads what follows or nests in :global(X) as scoped, as Svelte adds the class there", () => {
+			// What a `:global()` ancestor leads to is skipped, as before: an escape.
+			expect(read(`:global(body) [data-component="tabs"] { color: red; }`)).toEqual([]);
+			expect(
+				read(`:global(body) { [data-component="tabs"] { color: red; } }`).map(({ kind }) => kind),
+			).toEqual(["scoped"]);
+			// `&` stays on the global root (`&:hover`), in `@media` too.
+			expect(
+				read(
+					`:global([data-component="tabs"]) { &:hover { color: red; } @media (width > 1px) { &[data-open] { color: red; } } }`,
+				).map(({ kind }) => kind),
+			).toEqual(["plain"]);
+			// `:global ` with a space makes what's nested in it global too.
+			expect(
+				read(`:global body { [data-component="tabs"] { color: red; } }`).map(({ kind }) => kind),
+			).toEqual(["plain"]);
+		});
+
+		it("reads :global only in lowercase, as Svelte does", () => {
+			expect(read(`:GLOBAL([data-component="tabs"]) { color: red; }`)).toEqual([]);
+		});
+
 		it("keeps the escapes: :global() inside a rule, a scope, a list or part of a compound", () => {
 			const css = `[data-component="tabs"] :global([data-part="x"]) { color: red; }
 [data-component="tabs"] { :global { [data-part="y"] { color: red; } } }

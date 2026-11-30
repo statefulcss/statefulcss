@@ -220,4 +220,21 @@ describe("a project's changes", () => {
 		await opened.update("a.css");
 		await expectFresh(opened);
 	});
+
+	it("keeps a file's facts on reload when its text and the settings are unchanged", async () => {
+		const folder = await project({ "a.css": texts[0] ?? "", "b.css": texts[2] ?? "" });
+		const opened = await openProject({ folder });
+		const [a, b] = opened.graph.files;
+		await write(folder, "b.css", texts[3] ?? "");
+		await opened.reload();
+		expect(opened.graph.files[0]).toBe(a);
+		expect(opened.graph.files[1]).not.toBe(b);
+		await expectFresh(opened);
+
+		// New settings: every file is read again.
+		await writeFile(path.join(folder, "statefulcss.config.json"), '{ "componentRoot": "class" }\n');
+		await opened.reload();
+		expect(opened.graph.files[0]).not.toBe(a);
+		await expectFresh(opened);
+	});
 });

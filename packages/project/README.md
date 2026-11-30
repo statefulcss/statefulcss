@@ -34,6 +34,7 @@ await project.reload(); // the config changed: read everything again
 - A path the globs leave out, or that isn't a file, leaves the project if it was in it. A folder's path reads its files again, so a renamed folder takes two calls: its old path and its new one.
 - Told of every change, the project is what opening it again would give, as long as no editor holds unsaved text. Unsaved text is read in place of the file's, but only for a file already on disk: a new file is read once it's saved.
 - Changes run one at a time, in the order they were asked for.
+- `reload` keeps a file's facts when the settings and the file's text are both unchanged, so reading everything again costs a hash for each file.
 - When the config can't be read on `reload`, the project stays as it was and the error is thrown.
 
 ## Installing

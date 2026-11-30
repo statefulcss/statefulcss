@@ -2,6 +2,7 @@
 import { createHash } from "node:crypto";
 import { readFile, stat } from "node:fs/promises";
 import path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 
 import { findConfig, type Settings } from "@statefulcss/config";
 import { analyze } from "@statefulcss/core";
@@ -152,7 +153,7 @@ export async function openProject(options: OpenOptions = {}): Promise<Project> {
 			}),
 		reload: () =>
 			inTurn(async () => {
-				state = await readProject(start);
+				state = await readProject(start, state);
 				changed();
 			}),
 	};
@@ -166,13 +167,33 @@ interface ProjectState {
 	readonly facts: Map<string, FileFacts>;
 }
 
-async function readProject(start: string): Promise<ProjectState> {
+/**
+ * Finds the config, lists the files and reads them. With the state before a reload, a file keeps its facts when the
+ * settings and its text are both unchanged, so reading everything again costs a hash for each file, not a parse.
+ */
+async function readProject(start: string, before?: ProjectState): Promise<ProjectState> {
 	// The search starts in a folder's own files, so it asks from a file inside it.
 	const found = await findConfig(path.join(start, "statefulcss.config.json"));
 	const folder = found.file ? found.folder : start;
 	const settings = found.settings;
 	const files = await listFiles(folder, settings);
-	const facts = await Promise.all(files.map((file) => readFacts(folder, file, settings)));
+	const reusable =
+		before && before.folder === folder && isDeepStrictEqual(before.settings, settings)
+			? before.facts
+			: undefined;
+	const facts = await Promise.all(
+		files.map(async (file) => {
+			const kept = reusable?.get(relativePath(folder, file));
+			if (!kept) return readFacts(folder, file, settings);
+			let text: string;
+			try {
+				text = wellFormed(await readFile(file, "utf8"));
+			} catch {
+				return readFacts(folder, file, settings);
+			}
+			return kept.hash === hashOf(text) ? kept : factsFromText(folder, file, text, settings);
+		}),
+	);
 	return {
 		folder,
 		configFile: found.file,

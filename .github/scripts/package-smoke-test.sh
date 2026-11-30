@@ -167,6 +167,43 @@ if node_at_least 22.18; then
 		echo "$output"
 		exit 1
 	fi
+
+	# Watch mode: a clash written while it watches is printed, and Ctrl+C ends it with 0. Recursive fs.watch is
+	# the system's own, so this runs it on Linux.
+	mkdir -p check-watch/src
+	cp check-clean/statefulcss.config.json check-clean/card.css check-watch/
+	node_modules/.bin/statefulcss check --watch --project check-watch >watch.out 2>watch.err &
+	watcher=$!
+	# Whatever fails below, no watcher is left running.
+	trap 'kill -KILL "$watcher" 2>/dev/null || true' EXIT
+	fail_watch() {
+		echo "statefulcss check --watch: $1"
+		cat watch.out watch.err
+		exit 1
+	}
+	wait_for() {
+		for _ in $(seq 100); do
+			grep -q "$1" "$2" && return 0
+			sleep 0.1
+		done
+		fail_watch "never printed \"$1\""
+	}
+	wait_for "Watching for changes" watch.err
+	cp check-clean/card.css check-watch/src/other.css
+	wait_for "1 error" watch.out
+	kill -INT "$watcher"
+	for _ in $(seq 50); do
+		kill -0 "$watcher" 2>/dev/null || break
+		sleep 0.1
+	done
+	kill -0 "$watcher" 2>/dev/null && fail_watch "still running 5 seconds after Ctrl+C"
+	status=0
+	wait "$watcher" || status=$?
+	[ "$status" -eq 0 ] || fail_watch "expected exit code 0 on Ctrl+C, got $status"
+	# One report at the start and one for the clash, which names the new file.
+	[ "$(grep -c "Findings changed" watch.out)" -eq 1 ] || fail_watch "expected the report to print again once"
+	grep -q "also at check-watch/src/other.css" watch.out || fail_watch "the clash doesn't name src/other.css"
+	trap - EXIT
 	echo "CLI: ok"
 else
 	echo "CLI: skipped (requires Node >=22.18.0)"

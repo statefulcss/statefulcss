@@ -23,4 +23,19 @@ describe("the statefulcss command", () => {
 		expect(error).toBe("");
 		expect(code).toBe(0);
 	});
+
+	it("stops watching on Ctrl+C, and exits with 0", async () => {
+		const child = spawn(process.execPath, [bin, "check", "--watch"], {
+			cwd: fixture,
+			stdio: ["ignore", "pipe", "pipe"],
+		});
+		let error = "";
+		child.stderr.on("data", (chunk: Buffer) => (error += chunk.toString()));
+		const closed = new Promise<number | null>((resolve) => child.on("close", resolve));
+		while (!error.includes("Watching for changes")) {
+			await new Promise((resolve) => setTimeout(resolve, 20));
+		}
+		child.kill("SIGINT");
+		expect(await closed).toBe(0);
+	});
 });

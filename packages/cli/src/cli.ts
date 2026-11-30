@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { Command, CommanderError, InvalidArgumentError, Option } from "commander";
 
 import { type CheckOptions, exitCodes, formats, type Io, runCheck } from "./check.js";
+import { watchCheck } from "./watch.js";
 
 type PackageJson = {
 	version?: unknown;
@@ -74,11 +75,27 @@ export function createProgram(
 		.option("--max-warnings <n>", "Fail when there are more warnings than this.", nonNegativeInteger)
 		.option("--quiet", "Print errors only. Warnings don't count toward --max-warnings.")
 		.option("--verbose", "Also list the files that weren't read, and why.")
+		.option("--watch", "Check again as files change, printing only when the report changes. Ctrl+C stops it.")
 		.action(async (options: CheckOptions) => {
-			result.code = await runCheck(options, io);
+			result.code = options.watch ? await watchUntilStopped(options, io) : await runCheck(options, io);
 		});
 
 	return program;
+}
+
+/** Watches until the run's signal aborts, or else until Ctrl+C or SIGTERM, which end it with 0. */
+async function watchUntilStopped(options: CheckOptions, io: Io): Promise<number> {
+	if (io.signal) return watchCheck(options, io, io.signal);
+	const controller = new AbortController();
+	const stop = (): void => controller.abort();
+	process.once("SIGINT", stop);
+	process.once("SIGTERM", stop);
+	try {
+		return await watchCheck(options, io, controller.signal);
+	} finally {
+		process.off("SIGINT", stop);
+		process.off("SIGTERM", stop);
+	}
 }
 
 function nonNegativeInteger(value: string): number {

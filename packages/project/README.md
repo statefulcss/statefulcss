@@ -19,6 +19,24 @@ for (const finding of project.findings()) console.log(finding.message);
 4. **It turns each file into its facts:** plain JSON with the file's components, their names, how the build isolates each root, and where its root blocks and scopes are written. Each component also lists the `--c-*` it reads and writes, the `--q-*` it writes and asks about with style queries, and its elements that hold syntax core can't read. A `--q-*` written on a global element (`:root`, `html`) is listed apart. A file's facts depend only on its path, its text and the settings.
 5. **It joins the facts by name,** indexing every component, the `--c-*` that components read and write, and the `--q-*` that components and global elements write or ask about, and runs the checks over them, as the `checks` setting asks: `"off"` runs none of a check, `"warning"` makes its findings warnings, and `"error"` keeps the check's own.
 
+## Keeping a project open
+
+A watcher, an editor or a bundler keeps the project open and tells it what changed. One file's facts depend only on that file, so a change reads that one file again and joins the graph again.
+
+```js
+await project.update("src/card.css"); // read it again from disk
+await project.update("src/card.css", text); // or from text an editor holds, saved or not
+await project.remove("src/card.css"); // it's gone
+await project.reload(); // the config changed: read everything again
+```
+
+- A file whose text has the same hash keeps its facts, and the graph stays as it was. Saving without changes costs one hash.
+- A path the globs leave out, or that isn't a file, leaves the project if it was in it. A folder's path reads its files again, so a renamed folder takes two calls: its old path and its new one.
+- Told of every change, the project is what opening it again would give, as long as no editor holds unsaved text. Unsaved text is read in place of the file's, but only for a file already on disk: a new file is read once it's saved.
+- Changes run one at a time, in the order they were asked for.
+- `reload` keeps a file's facts when the settings and the file's text are both unchanged, so reading everything again costs a hash for each file.
+- When the config can't be read on `reload`, the project stays as it was and the error is thrown.
+
 ## Installing
 
 `postcss-scss` is an optional peer: only a project with SCSS needs it, in `.scss` files or in `<style lang="scss">` blocks, and such a project usually has it already for Stylelint. It's looked for in the project's folder first, so a command installed elsewhere finds the project's own. Without it, `.scss` files and those blocks are listed as not read.

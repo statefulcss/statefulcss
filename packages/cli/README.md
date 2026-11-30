@@ -40,6 +40,7 @@ statefulcss check [options]
 | `--max-warnings <n>` | Fail when there are more warnings than this.                     |
 | `--quiet`            | Print errors only. Warnings don't count toward `--max-warnings`. |
 | `--verbose`          | Also list the files that weren't read, and why.                  |
+| `--watch`            | Check again as files change. Ctrl+C stops it.                    |
 
 **The project** is the folder of the nearest `statefulcss.config` (or `"statefulcss"` key in `package.json`), and every file in it that the `files` setting matches and `ignoreFiles` doesn't. With no config, it's the folder the search started from (the one `--project` names, or the one the command runs in), with the default settings. A folder below with its own config is another project. `check` takes no file names: a name is unique only against every file, so it always reads the whole project.
 
@@ -62,6 +63,8 @@ A file that only styles the parts of a component defined in another file, and a 
 **What it prints:** the findings by file, each with its other places, and a summary that always says what wasn't read: files it can't open or parse, and files with syntax it doesn't read, such as an `@include` or `#{$name}`. `--verbose` lists them. None of them changes the exit code.
 
 **`--format json`** prints one JSON object for tools: `version` (1), `project` (the project's folder), the counts of `files` read and `components` (each definition counts, so two CSS Modules with a `.root` each are two), the `findings`, and what wasn't checked: `notRead` (files), `notFullyRead` (syntax in a file that wasn't read) and `notChecked` (components with such syntax). Each finding has its `check`, `severity`, `message`, `at` (a place: `file` from the project's folder, `line`, `column`, `endLine`, `endColumn`) and `related` (its other places, each with a message). `--quiet` leaves warnings out of it too. When the run fails (exit code 2), nothing goes to stdout; the reason is on stderr.
+
+**`--watch`** prints the findings, then watches the project's folder and checks again when a file changes. It prints again, after a line with the time, only when what it reports changes: the findings, or a file it can't read. A save that changes neither prints nothing. A change to the config, or to a `package.json`, reads the whole project again. While the config is broken, it prints the error and goes on with the last settings that worked; once the config is fixed, it prints the report again, even when it's the same. Changes in `node_modules` and dot folders are ignored. With no file matching `files` yet, it says so and waits for one. With `--format json`, each report is one line. Ctrl+C ends it with exit code 0; it ends with 2 when the project's folder is deleted. It uses Node's own recursive file watching, which works on macOS, Linux and Windows. A file a JavaScript or TypeScript config imports isn't watched, and Node keeps the first version it loaded: after changing one, restart the watch.
 
 **Exit codes:**
 

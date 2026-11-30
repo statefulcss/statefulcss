@@ -13,6 +13,7 @@ export interface CheckOptions {
 	readonly maxWarnings?: number;
 	readonly quiet?: boolean;
 	readonly verbose?: boolean;
+	readonly watch?: boolean;
 }
 
 /** How findings are printed: for people, or as JSON for tools. */
@@ -25,6 +26,8 @@ export interface Io {
 	readonly out: (text: string) => void;
 	readonly error: (text: string) => void;
 	readonly color: boolean;
+	/** Stops a watching run. Without one, Ctrl+C (SIGINT) or SIGTERM does. */
+	readonly signal?: AbortSignal;
 }
 
 /** The exit codes, as ESLint's. */
@@ -38,14 +41,26 @@ export const exitCodes = {
 } as const;
 
 export async function runCheck(options: CheckOptions, io: Io): Promise<number> {
+	const project = await openFor(options, io);
+	if (typeof project === "number") return project;
+	if (project.graph.files.length === 0) {
+		io.error(noFiles(project, io));
+		return exitCodes.failed;
+	}
+	const { text, code } = report(project, options, io);
+	io.out(text);
+	return code;
+}
+
+/** The project `--project` names, or the exit code of a run that can't start, with its reason printed. */
+export async function openFor(options: CheckOptions, io: Io): Promise<Project | number> {
 	const folder = path.resolve(io.cwd, options.project ?? ".");
 	if (!(await isFolder(folder))) {
 		io.error(`--project ${options.project ?? "."} isn't a folder. Give the project's folder.\n`);
 		return exitCodes.failed;
 	}
-	let project: Project;
 	try {
-		project = await openProject({ folder });
+		return await openProject({ folder });
 	} catch (error) {
 		// The config check: a config that can't be read or checked stops the run with its own message.
 		if (error instanceof ConfigError) {
@@ -54,27 +69,29 @@ export async function runCheck(options: CheckOptions, io: Io): Promise<number> {
 		}
 		throw error;
 	}
+}
 
-	const files = project.graph.files;
-	if (files.length === 0) {
-		io.error(
-			`No file in ${displayPath(io.cwd, project.folder) || "."} matches the "files" setting (${project.settings.files.join(", ")}).\n`,
-		);
-		return exitCodes.failed;
-	}
+export function noFiles(project: Project, io: Io): string {
+	return `No file in ${displayPath(io.cwd, project.folder) || "."} matches the "files" setting (${project.settings.files.join(", ")}).\n`;
+}
 
+/** What a run prints for the project as it is now, the findings it shows, and its exit code. */
+export function report(
+	project: Project,
+	options: CheckOptions,
+	io: Io,
+	space = 2,
+): { text: string; shown: Finding[]; code: number } {
 	const all = project.findings();
 	const shown = options.quiet ? all.filter((finding) => finding.severity === "error") : all;
 	const errors = shown.filter((finding) => finding.severity === "error").length;
 	const warnings = shown.length - errors;
-	io.out(
+	const text =
 		options.format === "json"
-			? json(project, shown)
-			: stylish(project, shown, { errors, warnings, verbose: options.verbose === true }, io),
-	);
-
+			? json(project, shown, space)
+			: stylish(project, shown, { errors, warnings, verbose: options.verbose === true }, io);
 	const tooManyWarnings = options.maxWarnings !== undefined && warnings > options.maxWarnings;
-	return errors > 0 || tooManyWarnings ? exitCodes.findings : exitCodes.clean;
+	return { text, shown, code: errors > 0 || tooManyWarnings ? exitCodes.findings : exitCodes.clean };
 }
 
 interface Counts {
@@ -176,7 +193,7 @@ export interface CheckReport {
 }
 
 /** The run as JSON, for tools. It lists everything, as `--verbose` does for people. */
-export function json(project: Project, findings: readonly Finding[]): string {
+export function json(project: Project, findings: readonly Finding[], space = 2): string {
 	const graph = project.graph;
 	const defined = new Set(graph.components.map((component) => component.name));
 	const report: CheckReport = {
@@ -216,7 +233,7 @@ export function json(project: Project, findings: readonly Finding[]): string {
 				})),
 		),
 	};
-	return `${JSON.stringify(report, null, 2)}\n`;
+	return `${JSON.stringify(report, null, space)}\n`;
 }
 
 /** Every definition counts: two CSS Modules with a `.root` each are two components. */

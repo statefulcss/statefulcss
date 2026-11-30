@@ -513,7 +513,11 @@ function rootIsSubject(at: Position): boolean {
 		}
 		const wrapper: parser.Container | undefined = complex.parent;
 		if (!wrapper || wrapper.type === "root") return true;
-		if (wrapper.type !== "pseudo" || !/^:(?:is|where|matches|-webkit-any|-moz-any)$/i.test(wrapper.value))
+		// Core gives a root block through `:global()` only where Svelte ships it without the file's class.
+		if (
+			wrapper.type !== "pseudo" ||
+			!/^:(?:is|where|matches|-webkit-any|-moz-any|global)$/i.test(wrapper.value)
+		)
 			return false;
 		current = wrapper as parser.Pseudo;
 	}

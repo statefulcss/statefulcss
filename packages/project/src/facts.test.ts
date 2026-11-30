@@ -58,6 +58,14 @@ describe("factsOf", () => {
 		expect(await isolation("Card.vue", `<style scoped>${attribute}</style>`)).toBe("scoped");
 		expect(await isolation("Card.vue", `<style>${attribute}</style>`)).toBe("none");
 		expect(await isolation("Card.svelte", `<style>${attribute}</style>`)).toBe("scoped");
+		// Svelte ships its global CSS without the file's class.
+		expect(await isolation("Card.svelte", `<style>:global { ${attribute} }</style>`)).toBe("none");
+		expect(
+			await isolation("Card.svelte", `<style>:global([data-component="card"]) { padding: 0; }</style>`),
+		).toBe("none");
+		expect(
+			await isolation("Card.svelte", `<style>:global [data-component="card"] { padding: 0; }</style>`),
+		).toBe("none");
 	});
 
 	it("reads two blocks of one file with the same name as one component, as isolated as its least isolated block", async () => {

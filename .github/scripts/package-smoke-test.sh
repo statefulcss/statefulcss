@@ -167,6 +167,33 @@ if node_at_least 22.18; then
 		echo "$output"
 		exit 1
 	fi
+
+	# Watch mode: a clash written while it watches is printed, and Ctrl+C ends it with 0. Recursive fs.watch is
+	# the system's own, so this runs it on Linux.
+	mkdir -p check-watch/src
+	cp check-clean/statefulcss.config.json check-clean/card.css check-watch/
+	node_modules/.bin/statefulcss check --watch --project check-watch >watch.out 2>watch.err &
+	watcher=$!
+	wait_for() {
+		for _ in $(seq 100); do
+			grep -q "$1" "$2" && return 0
+			sleep 0.1
+		done
+		echo "statefulcss check --watch never printed \"$1\":"
+		cat watch.out watch.err
+		kill "$watcher"
+		exit 1
+	}
+	wait_for "Watching for changes" watch.err
+	cp check-clean/card.css check-watch/src/other.css
+	wait_for "1 error" watch.out
+	kill -INT "$watcher"
+	status=0
+	wait "$watcher" || status=$?
+	if [ "$status" -ne 0 ]; then
+		echo "Expected statefulcss check --watch to exit with 0 on Ctrl+C, got $status"
+		exit 1
+	fi
 	echo "CLI: ok"
 else
 	echo "CLI: skipped (requires Node >=22.18.0)"

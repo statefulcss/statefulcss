@@ -106,6 +106,33 @@ describe("factsOf", () => {
 		expect(facts.components[0]?.rootBlocks[0]?.at).toMatchObject({ line: 2, column: 3 });
 	});
 
+	it.each([
+		"@media (width >= 40rem) { display: grid; }",
+		"@container (inline-size >= 40rem) { display: grid; }",
+		"@supports (display: grid) { display: grid; }",
+		"@layer components { display: grid; }",
+		'&[data-size="large"] { padding: 2rem; }',
+		"&:hover { opacity: 0.8; }",
+		'[dir="rtl"] & { padding: 0; }',
+		'& > [data-slot="action"] { margin: 0; }',
+	])("counts a root rule that holds only %s as a root block", async (inside) => {
+		const facts = await read("card.css", `[data-component="card"] {\n\t${inside}\n}\n`);
+		expect(facts.components[0]?.rootBlocks.map((block) => block.at.line)).toEqual([1]);
+	});
+
+	it.each([
+		[':is([data-component="card"]) { color: red; }', 1],
+		[':where([data-component="card"]):hover { color: red; }', 1],
+		[':is([data-component="card"]) [data-part="title"] { color: red; }', 0],
+		[
+			'[data-component="card"] > [data-slot="action"], [data-component="card"][data-compact] { margin: 0; }',
+			1,
+		],
+	])("reads %s as %i root block", async (css, count) => {
+		const facts = await read("card.css", css);
+		expect(facts.components[0]?.rootBlocks ?? []).toHaveLength(count);
+	});
+
 	it("counts only rules that style the root as root blocks", async () => {
 		const facts = await read(
 			"card.css",

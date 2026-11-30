@@ -1,0 +1,4 @@
+[data-component="card"] > [data-slot="action"],
+[data-component="card"][data-compact] {
+	margin: 0;
+}

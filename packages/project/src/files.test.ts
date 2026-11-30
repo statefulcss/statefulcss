@@ -1,4 +1,5 @@
 import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -79,5 +80,25 @@ describe("the project's files", () => {
 			["a.css", undefined],
 			["b.css", "unreadable"],
 		]);
+	});
+});
+
+describe("postcss-scss", () => {
+	it("is looked for in the project's folder first", async () => {
+		const folder = await project({
+			"a.scss": '[data-component="card"] {\n\tcolor: red;\n}\n',
+			// A stand-in that says it was used, then parses as postcss does.
+			"node_modules/postcss-scss/package.json": '{ "name": "postcss-scss", "main": "index.js" }\n',
+			"node_modules/postcss-scss/index.js":
+				'const postcss = require("postcss");\nmodule.exports = { parse(css, options) { globalThis.projectScssUsed = true; return postcss.parse(css, options); }, stringify: postcss.stringify };\n',
+		});
+		// The stand-in needs postcss from the project too.
+		await symlink(
+			path.dirname(createRequire(import.meta.url).resolve("postcss/package.json")),
+			path.join(folder, "node_modules/postcss"),
+		);
+		const opened = await openProject({ folder });
+		expect(opened.graph.files.map((file) => [file.path, file.notRead])).toEqual([["a.scss", undefined]]);
+		expect((globalThis as { projectScssUsed?: boolean }).projectScssUsed).toBe(true);
 	});
 });

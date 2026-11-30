@@ -9,11 +9,7 @@ import type { ComponentFacts, FileFacts, RootBlock } from "./facts.js";
  * when an `@component` tag says so: `.visually-hidden` in a utilities file is no component.
  */
 export function namesComponent(block: RootBlock, settings: Settings): boolean {
-	return !(
-		settings.componentRoot === "attribute" &&
-		block.identity.kind === "class" &&
-		block.nameFrom !== "tag"
-	);
+	return !(settings.componentRoot === "attribute" && block.identity.kind === "class" && !block.tagged);
 }
 
 /** One component in one file: the file's path, and the component's index in its facts. */

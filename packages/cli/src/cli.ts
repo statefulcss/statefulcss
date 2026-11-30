@@ -19,13 +19,18 @@ export function readPackageVersion(): string {
 	return packageJson.version;
 }
 
+let listening = false;
+
 /** The process's own streams and folder. */
 export function processIo(): Io {
-	// When the reader of a pipe closes it (`statefulcss check | head`), the rest of the output has nowhere to go.
-	// That's no failure of the run, so the exit code stays the run's own.
-	process.stdout.on("error", (error: NodeJS.ErrnoException) => {
-		if (error.code !== "EPIPE") throw error;
-	});
+	if (!listening) {
+		// When the reader of a pipe closes it (`statefulcss check | head`), the rest of the output has nowhere to go.
+		// That's no failure of the run, so the exit code stays the run's own.
+		process.stdout.on("error", (error: NodeJS.ErrnoException) => {
+			if (error.code !== "EPIPE") throw error;
+		});
+		listening = true;
+	}
 	return {
 		cwd: process.cwd(),
 		out: (text) => process.stdout.write(text),

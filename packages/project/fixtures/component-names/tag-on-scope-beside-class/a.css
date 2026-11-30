@@ -1,0 +1,10 @@
+.card {
+	display: block;
+}
+
+/** @component card */
+@scope ([data-component="card"]) to ([data-component]) {
+	[data-part="title"] {
+		font-weight: 600;
+	}
+}

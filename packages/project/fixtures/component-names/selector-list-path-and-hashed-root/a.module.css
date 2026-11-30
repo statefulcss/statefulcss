@@ -1,0 +1,4 @@
+[data-component="card"] [data-part="title"],
+.card {
+	color: red;
+}

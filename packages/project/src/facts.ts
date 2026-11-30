@@ -53,8 +53,8 @@ export interface RootBlock {
 	readonly identity: RootIdentity;
 	/** What the build does to this rule's root selector, from its sheet and its form. */
 	readonly isolation: Isolation;
-	/** How the component this rule styles got its name: an `@component` tag names a class as a component. */
-	readonly nameFrom: "tag" | "attribute" | "class";
+	/** An `@component` doc comment is written right before this rule: it names a class as a component. */
+	readonly tagged: boolean;
 	readonly at: Location;
 }
 
@@ -93,16 +93,12 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 		const kind = model.sheets[component.sheet]?.kind;
 		const isolationOf = (identity: Identity): Isolation =>
 			kind === "scoped" ? "scoped" : kind === "module" && identity.kind === "class" ? "hashed" : "none";
-		// The rules whose subject is the root: the root element's blocks.
-		const rootRules = new Set(
-			model.blocks.filter((block) => block.element === component.root).map((block) => block.node),
-		);
 		const rootBlocks = component.rootBlocks
-			.filter((identity) => rootRules.has(identity.at.node))
+			.filter((identity) => rootIsSubject(identity.at))
 			.map((identity) => ({
 				identity: identityOf(identity),
 				isolation: isolationOf(identity),
-				nameFrom: component.nameFrom,
+				tagged: taggedRule(identity.at.node),
 				at: locate.position(identity.at),
 			}));
 		const scopes = component.scopes.flatMap((id) => {
@@ -153,6 +149,85 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 }
 
 type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
+
+/**
+ * Whether the root, at this place in a rule's selector, is the subject of its complex selector: nothing after it but
+ * more conditions on the same element. `[data-component="card"]:hover` and `[data-component="card"][data-compact]`
+ * style the root; `[data-component="card"] [data-part="title"]` and `[data-component="card"]::before` don't. A rule
+ * that styles the root is a root block whatever it holds, declarations or only nested rules and at-rules.
+ */
+function rootIsSubject(at: Position): boolean {
+	if (at.node.type !== "rule") return false;
+	const selector = at.node.selector;
+	// The root may sit inside `:is()` or `:where()`: its level is how many parentheses are open before it.
+	let level = 0;
+	for (let index = 0; index < at.index; index = skipQuoted(selector, index) + 1) {
+		const character = selector.charAt(index);
+		if (character === "(") level++;
+		else if (character === ")") level--;
+	}
+	let depth = level;
+	for (let index = at.endIndex; index < selector.length; index = skipQuoted(selector, index) + 1) {
+		const character = selector.charAt(index);
+		if (character === "(") {
+			depth++;
+			continue;
+		}
+		if (character === ")") {
+			depth--;
+			if (depth < level) level = depth;
+			continue;
+		}
+		if (depth !== level) continue;
+		if (character === ",") {
+			// The end of the complex selector, or of one argument of the `:is()` around the root.
+			if (level === 0) return true;
+			while (index < selector.length && depth >= level) {
+				index = skipQuoted(selector, index + 1);
+				const next = selector.charAt(index);
+				if (next === "(") depth++;
+				else if (next === ")") depth--;
+			}
+			level = depth;
+			continue;
+		}
+		if (/\s/.test(character)) {
+			const rest = selector.slice(index).trimStart();
+			if (rest === "" || rest.startsWith(",") || rest.startsWith(")")) continue;
+			return false;
+		}
+		if (character === ">" || character === "+" || character === "~") return false;
+		if (
+			selector.startsWith("::", index) ||
+			/^:(?:before|after|first-line|first-letter)\b/i.test(selector.slice(index))
+		) {
+			return false;
+		}
+	}
+	return true;
+}
+
+/** Past a quoted string or an attribute selector that starts at `index`; else `index` itself. */
+function skipQuoted(selector: string, index: number): number {
+	const character = selector.charAt(index);
+	const close = character === "[" ? "]" : character === '"' || character === "'" ? character : undefined;
+	if (!close) return index;
+	let at = index + 1;
+	while (at < selector.length && selector.charAt(at) !== close) {
+		const quote = selector.charAt(at);
+		at =
+			close === "]" && (quote === '"' || quote === "'")
+				? skipQuoted(selector, at) + 1
+				: at + (quote === "\\" ? 2 : 1);
+	}
+	return at;
+}
+
+/** Whether an `@component` doc comment is written right before a rule. */
+function taggedRule(rule: Position["node"]): boolean {
+	const before = rule.prev();
+	return before?.type === "comment" && /@component\b/.test(before.text);
+}
 
 function identityOf(identity: Identity): RootIdentity {
 	return identity.kind === "class"

@@ -53,6 +53,16 @@ describe("component-names", () => {
 			["inline-style-not-read", ["error a.html:3:2 b.css:1:1"]],
 			// A tag names its own class, not an untagged class beside it with the same name.
 			["tag-beside-utility-class", ["error a.css:6:1 b.css:2:1"]],
+			// A rule that styles the root is a root block, even when it holds only nested rules.
+			["root-block-with-only-nested-rules", ["error a.css:1:1 b.css:1:1"]],
+			// In a selector list, only the selector whose subject is the root is a root block.
+			["selector-list-path-and-root", ["error a.css:2:1 b.css:1:1"]],
+			// An apostrophe in an Astro expression's markup doesn't hide the <style> after it.
+			["astro-apostrophe-in-expression", ["error Card.astro:3:2 Page.astro:8:2"]],
+			// A quote in a script's string doesn't reach into the stylesheet.
+			["script-string-with-style-attribute", ["error Card.vue:10:1 card.css:1:1"]],
+			// A tag on the attribute root doesn't make the untagged class beside it a component.
+			["tag-on-attribute-beside-class", ["error a.css:6:1 b.css:6:1"]],
 		])("%s", async (fixture, expected) => {
 			expect(await findingsIn(fixture)).toEqual(expected);
 		});
@@ -97,6 +107,12 @@ describe("component-names", () => {
 			"style-in-expression",
 			// With attribute roots, a plain class is no component, whatever its name.
 			"utility-class-beside-attribute-root",
+			// A path through the root to a part isn't a root block, and a hashed class meets nothing.
+			"selector-list-path-and-hashed-root",
+			// A tag on a scope names no class.
+			"tag-on-scope-beside-class",
+			// Globs written with `./` from the config's folder.
+			"dot-slash-globs",
 		])("%s", async (fixture) => {
 			expect(await findingsIn(fixture)).toEqual([]);
 		});
@@ -106,6 +122,14 @@ describe("component-names", () => {
 		const project = await openProject({ folder: path.join(fixtures, "style-lang-without-parser") });
 		expect(project.graph.files[0]?.unknowns).toEqual([
 			expect.objectContaining({ reason: "no-parser", at: expect.objectContaining({ line: 1, column: 1 }) }),
+		]);
+	});
+
+	it("doesn't count a commented-out or external <style> as a block it couldn't read", async () => {
+		const project = await openProject({ folder: path.join(fixtures, "style-tags-not-blocks") });
+		expect(project.graph.files.map((file) => [file.path, file.notRead, file.unknowns])).toEqual([
+			["Card.vue", undefined, []],
+			["card.scss", undefined, []],
 		]);
 	});
 

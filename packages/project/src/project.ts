@@ -78,7 +78,7 @@ export async function factsFromText(
 ): Promise<FileFacts> {
 	const relative = relativePath(folder, file);
 	const hash = createHash("sha256").update(text).digest("hex");
-	const parsed = await parseFile(file, relative, text);
+	const parsed = await parseFile(file, relative, text, folder);
 	if ("notRead" in parsed) return unreadFacts(relative, hash, parsed.notRead);
 	const embedded = parsed.root.type === "document";
 	const facts = factsOf(analyze(parsed.root, settings), relative, hash, text, embedded);

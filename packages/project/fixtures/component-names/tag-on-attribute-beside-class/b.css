@@ -1,0 +1,8 @@
+.card {
+	display: flex;
+}
+
+/** @component card */
+[data-component="card"] {
+	color: blue;
+}

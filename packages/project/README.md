@@ -21,7 +21,7 @@ for (const finding of project.findings()) console.log(finding.message);
 
 ## Installing
 
-`postcss-scss` is an optional peer: only a project with SCSS needs it, in `.scss` files or in `<style lang="scss">` blocks, and such a project usually has it already for Stylelint. Without it, `.scss` files and those blocks are listed as not read.
+`postcss-scss` is an optional peer: only a project with SCSS needs it, in `.scss` files or in `<style lang="scss">` blocks, and such a project usually has it already for Stylelint. It's looked for in the project's folder first, so a command installed elsewhere finds the project's own. Without it, `.scss` files and those blocks are listed as not read.
 
 ## The checks
 

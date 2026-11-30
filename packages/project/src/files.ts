@@ -20,12 +20,20 @@ export async function listFiles(folder: string, settings: Settings): Promise<str
 		const name = path.basename(typeof entry === "string" ? entry : entry.name);
 		return name === "node_modules" || (name.startsWith(".") && name !== "." && name !== "..");
 	};
+	// A glob written from the config's folder with `./` matches the same paths as without it.
+	const ignored = settings.ignoreFiles.map(fromFolder);
 	const listed = new Set<string>();
-	for await (const entry of glob([...settings.files], { cwd: folder, exclude, withFileTypes: true })) {
+	for await (const entry of glob(settings.files.map(fromFolder), {
+		cwd: folder,
+		exclude,
+		withFileTypes: true,
+	})) {
 		if (!entry.isFile()) continue;
 		const file = path.join(entry.parentPath, entry.name);
 		const relative = relativePath(folder, file);
-		if (settings.ignoreFiles.some((pattern) => path.matchesGlob(relative, pattern))) continue;
+		// A glob that reaches out of the folder (`../*.css`) reads nothing from another project.
+		if (relative.startsWith("../") || path.isAbsolute(relative)) continue;
+		if (ignored.some((pattern) => path.matchesGlob(relative, pattern))) continue;
 		listed.add(relative);
 	}
 
@@ -40,6 +48,10 @@ export async function listFiles(folder: string, settings: Settings): Promise<str
 		files.push(file);
 	}
 	return files;
+}
+
+function fromFolder(pattern: string): string {
+	return pattern.replace(/^(?:\.\/)+/, "");
 }
 
 /** Whether a folder between the file and the project's folder has a config of its own: that's another project. */

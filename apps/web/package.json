@@ -39,7 +39,7 @@
 		"@types/hast": "^3.0.5",
 		"@typescript-eslint/parser": "catalog:",
 		"eslint": "catalog:",
-		"eslint-plugin-astro": "^3.2.1",
+		"eslint-plugin-astro": "^3.2.2",
 		"hast-util-to-string": "^3.0.1",
 		"hastscript": "^9.0.3",
 		"postcss-html": "catalog:",

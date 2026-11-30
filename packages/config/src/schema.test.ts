@@ -15,6 +15,8 @@ describe("defaults", () => {
 			slotAttribute: "data-slot",
 			themeFiles: ["**/styles/themes/**"],
 			baseTheme: "base",
+			files: ["**/*.{css,scss,astro,vue,svelte}"],
+			ignoreFiles: ["**/dist/**", "**/build/**", "**/out/**", "**/coverage/**"],
 			blockingStates: [":disabled", '[aria-disabled="true"]', "[data-loading]", "[inert]"],
 			interactionStates: [":hover", ":focus", ":focus-visible", ":focus-within", ":active"],
 			stateAttributes: [],

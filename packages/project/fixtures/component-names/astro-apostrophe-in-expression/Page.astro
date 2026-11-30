@@ -1,0 +1,12 @@
+---
+const title = "About";
+const note = "Contact us";
+---
+
+{title && <h1>It's {title}</h1>}
+<style is:global>
+	[data-component="card"] {
+		border: 2px solid red;
+	}
+</style>
+<footer>{note && <small>Don't miss out</small>}</footer>

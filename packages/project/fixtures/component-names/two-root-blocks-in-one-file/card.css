@@ -1,0 +1,7 @@
+[data-component="card"] {
+	padding: 1rem;
+}
+
+[data-component="card"]:hover {
+	opacity: 0.8;
+}

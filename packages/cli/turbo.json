@@ -1,0 +1,9 @@
+{
+	"extends": ["//"],
+	"tasks": {
+		"test": {
+			"description": "One test runs the built command, as a person runs it, so the package builds first.",
+			"dependsOn": ["^build", "build"]
+		}
+	}
+}

@@ -28,7 +28,7 @@
 		"access": "public"
 	},
 	"engines": {
-		"node": ">=22.12.0"
+		"node": ">=22.18.0"
 	},
 	"bin": {
 		"statefulcss": "dist/bin.js"
@@ -49,12 +49,14 @@
 	"devDependencies": {
 		"@repo/eslint-config": "workspace:*",
 		"@repo/tsconfig": "workspace:*",
-		"@types/node": "^22.20.7",
+		"@types/node": "catalog:",
 		"eslint": "catalog:",
 		"typescript": "catalog:",
 		"vitest": "catalog:"
 	},
 	"dependencies": {
+		"@statefulcss/config": "workspace:*",
+		"@statefulcss/project": "workspace:*",
 		"commander": "^15.1.0"
 	}
 }

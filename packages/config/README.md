@@ -34,7 +34,7 @@ const { settings: same, folder } = await findConfig("src/components/button.css")
 ```
 
 - `loadConfig(fromPath)` searches up from the file's folder to the repository root (the folder with `.git`), or the filesystem root outside a repository, and loads the nearest config. It checks it and fills in the defaults. The settings it returns are frozen.
-- `findConfig(fromPath)` gives the same settings, with the config's folder: a file's path relative to it is what `themeFiles` matches. With no config, the folder is where the search stopped.
+- `findConfig(fromPath)` gives the same settings, with the config's folder: a file's path relative to it is what `themeFiles` matches. With no config, the folder is where the search stopped. `file` is the config file the settings came from, or undefined with none.
 - Configs are cached per folder and read again when they change, a `.js` or `.ts` one included.
 - `defaults` is the settings with no config.
 - A config that can't be used throws a `ConfigError`. Its message says what's wrong and how to fix it, and its `kind` says which problem it is: `unreadable`, `multiple-files`, `unknown-key` or `invalid-value`, with the `file` and the `key`.

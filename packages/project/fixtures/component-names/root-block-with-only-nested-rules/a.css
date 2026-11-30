@@ -1,0 +1,5 @@
+[data-component="card"] {
+	@media (width >= 40rem) {
+		display: grid;
+	}
+}

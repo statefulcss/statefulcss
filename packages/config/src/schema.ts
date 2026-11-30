@@ -95,6 +95,24 @@ export const configSchema = z
 				expected: "a folder name",
 				examples: ["default"],
 			}),
+		files: z
+			.array(z.string().min(1))
+			.default(() => ["**/*.{css,scss,astro,vue,svelte}"])
+			.meta({
+				description:
+					"Globs for the files that make up the project, from the config's folder. The CLI reads them all to check names across files.",
+				expected: "a list of globs",
+				examples: [["src/**/*.{css,vue}"]],
+			}),
+		ignoreFiles: z
+			.array(z.string().min(1))
+			.default(() => ["**/dist/**", "**/build/**", "**/out/**", "**/coverage/**"])
+			.meta({
+				description:
+					"Globs for files the project leaves out, from the config's folder. node_modules and folders whose name starts with a dot are always left out.",
+				expected: "a list of globs",
+				examples: [["**/dist/**", "src/legacy/**"]],
+			}),
 		blockingStates: z
 			.array(stateEntry(selectorProblem, stateSelectorPattern))
 			.default(() => [":disabled", '[aria-disabled="true"]', "[data-loading]", "[inert]"])

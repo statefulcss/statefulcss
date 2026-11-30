@@ -2,7 +2,9 @@
 	"$schema": "https://unpkg.com/@changesets/config@4.0.1/schema.json",
 	"changelog": "@changesets/cli/changelog",
 	"commit": false,
-	"fixed": [["@statefulcss/config", "@statefulcss/core", "@statefulcss/stylelint-plugin"]],
+	"fixed": [
+		["@statefulcss/config", "@statefulcss/core", "@statefulcss/stylelint-plugin", "@statefulcss/project"]
+	],
 	"linked": [],
 	"access": "public",
 	"baseBranch": "main",

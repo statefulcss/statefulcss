@@ -4,7 +4,7 @@ import jsonc from "jsonc-parser";
 import type * as z from "zod";
 
 import { ConfigError } from "./config-error.js";
-import { configSchema } from "./schema.js";
+import { checkIds, configSchema } from "./schema.js";
 import type { EntryProblem } from "./state-entries.js";
 
 // Every message a config error can have. Each names the file, says what's wrong, and says or shows the fix.
@@ -106,7 +106,11 @@ export function multipleFilesError(directory: string, files: readonly string[]):
 /** The first problem the schema found, with unknown keys first: a typo is the most likely mistake. */
 export function schemaError(file: string, config: unknown, issues: readonly z.core.$ZodIssue[]): ConfigError {
 	const issue = issues.find((candidate) => candidate.code === "unrecognized_keys") ?? issues[0];
-	if (issue?.code === "unrecognized_keys") return unknownKeyError(file, issue.keys);
+	if (issue?.code === "unrecognized_keys") {
+		return issue.path.length === 0
+			? unknownKeyError(file, issue.keys)
+			: unknownCheckError(file, issue.keys, keyPath(issue.path));
+	}
 
 	const [setting, ...rest] = issue?.path ?? [];
 	if (typeof setting !== "string") return notAnObjectError(file, config);
@@ -191,6 +195,13 @@ function unknownKeyError(file: string, keys: readonly string[]): ConfigError {
 		message = `Unknown settings ${list(named)} in ${where(file)}.${fix}`;
 	}
 	return new ConfigError("unknown-key", message, { file, key: keys[0] });
+}
+
+/** A key inside `checks` that names no check. */
+function unknownCheckError(file: string, keys: readonly string[], setting: string): ConfigError {
+	const named = list(keys.map((key) => `"${key}"`));
+	const message = `Unknown ${keys.length === 1 ? "check" : "checks"} ${named} in "${setting}" in ${where(file)}. The checks are ${list([...checkIds])}.`;
+	return new ConfigError("unknown-key", message, { file, key: `${setting}.${keys[0] ?? ""}` });
 }
 
 function notAnObjectError(file: string, config: unknown): ConfigError {

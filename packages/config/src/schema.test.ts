@@ -17,6 +17,11 @@ describe("defaults", () => {
 			baseTheme: "base",
 			files: ["**/*.{css,scss,astro,vue,svelte}"],
 			ignoreFiles: ["**/dist/**", "**/build/**", "**/out/**", "**/coverage/**"],
+			checks: {
+				"component-names": "error",
+				"component-variable-owners": "error",
+				"query-variable-owners": "error",
+			},
 			blockingStates: [":disabled", '[aria-disabled="true"]', "[data-loading]", "[inert]"],
 			interactionStates: [":hover", ":focus", ":focus-visible", ":focus-within", ":active"],
 			stateAttributes: [],
@@ -29,6 +34,7 @@ describe("defaults", () => {
 	it("can't be changed", () => {
 		expect(Object.isFrozen(defaults)).toBe(true);
 		expect(Object.isFrozen(defaults.layers)).toBe(true);
+		expect(Object.isFrozen(defaults.checks)).toBe(true);
 	});
 });
 
@@ -124,5 +130,23 @@ describe("jsonSchema", () => {
 
 	it("matches the snapshot", () => {
 		expect(jsonSchema).toMatchSnapshot();
+	});
+});
+
+describe("checks", () => {
+	it("turns every check on as an error by default", () => {
+		expect(defaults.checks).toEqual({
+			"component-names": "error",
+			"component-variable-owners": "error",
+			"query-variable-owners": "error",
+		});
+	});
+
+	it("fills in the checks a config leaves out", () => {
+		expect(configSchema.parse({ checks: { "component-names": "warning" } }).checks).toEqual({
+			"component-names": "warning",
+			"component-variable-owners": "error",
+			"query-variable-owners": "error",
+		});
 	});
 });

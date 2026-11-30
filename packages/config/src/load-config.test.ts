@@ -562,7 +562,7 @@ describe("loadConfig", () => {
 
 			it("lists the settings when nothing is close", async () => {
 				expect(await messageFor("statefulcss.config.json", '{ "colors": {} }')).toMatchInlineSnapshot(
-					`"Unknown setting "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, componentRoot, partAttribute, slotAttribute, themeFiles, baseTheme, files, ignoreFiles, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
+					`"Unknown setting "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, componentRoot, partAttribute, slotAttribute, themeFiles, baseTheme, files, ignoreFiles, checks, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
 				);
 			});
 
@@ -570,13 +570,24 @@ describe("loadConfig", () => {
 				expect(
 					await messageFor("statefulcss.config.json", '{ "layer": [], "colors": {}, "strict": true }'),
 				).toMatchInlineSnapshot(
-					`"Unknown settings "layer" (did you mean "layers"?) and "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, componentRoot, partAttribute, slotAttribute, themeFiles, baseTheme, files, ignoreFiles, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
+					`"Unknown settings "layer" (did you mean "layers"?) and "colors" in <root>/statefulcss.config.json. The settings are themeAttribute, componentAttribute, componentRoot, partAttribute, slotAttribute, themeFiles, baseTheme, files, ignoreFiles, checks, blockingStates, interactionStates, stateAttributes, layers, strict and ignoreLayers."`,
 				);
 			});
 
 			it("comes before a wrong value", async () => {
 				const root = await project({ "statefulcss.config.json": '{ "strict": "yes", "layer": [] }' });
 				expect((await errorFrom(root, "button.css")).kind).toBe("unknown-key");
+			});
+
+			it("names an unknown check and lists the checks", async () => {
+				const root = await project({
+					"statefulcss.config.json": '{ "checks": { "component-name": "off" } }',
+				});
+				const error = await errorFrom(root, "button.css");
+				expect(error).toMatchObject({ kind: "unknown-key", key: "checks.component-name" });
+				expect(error.message).toMatchInlineSnapshot(
+					`"Unknown check "component-name" in "checks" in <root>/statefulcss.config.json. The checks are component-names, component-variable-owners and query-variable-owners."`,
+				);
 			});
 
 			it('names the "statefulcss" key in package.json', async () => {
@@ -595,6 +606,17 @@ describe("loadConfig", () => {
 				expect(error).toMatchObject({ kind: "invalid-value", key: "blockingStates" });
 				expect(error.message).toMatchInlineSnapshot(
 					`""blockingStates" in <root>/statefulcss.config.json must be a list of pseudo-classes and attribute selectors, like [":disabled", "[aria-disabled=\\"true\\"]"]. It's ":disabled"."`,
+				);
+			});
+
+			it("says what a check can be set to", async () => {
+				const root = await project({
+					"statefulcss.config.json": '{ "checks": { "component-names": "warn" } }',
+				});
+				const error = await errorFrom(root, "button.css");
+				expect(error).toMatchObject({ kind: "invalid-value", key: "checks.component-names" });
+				expect(error.message).toMatchInlineSnapshot(
+					`""checks" in <root>/statefulcss.config.json must be an object of check ids, each "error", "warning" or "off", like { "component-names": "warning" }. checks.component-names is "warn"."`,
 				);
 			});
 

@@ -68,4 +68,65 @@ describe("Svelte files", () => {
 			"scoped",
 		]);
 	});
+
+	describe("global CSS in the component's <style>", () => {
+		/** Each component's name, sheet kind, root blocks (where they start) and scope count. */
+		const read = (css: string) => {
+			const model = analyze(
+				parseSvelte(`<div data-component="tabs"></div>\n<style>\n${css}\n</style>`),
+				defaults,
+			);
+			return model.components.map((component) => ({
+				name: component.name,
+				kind: model.sheets[component.sheet]?.kind,
+				rootBlocks: component.rootBlocks.map((identity) => identity.at.node.toString().slice(0, 40)),
+				scopes: component.scopes.length,
+			}));
+		};
+
+		it("reads a :global { } block as global CSS, @scope and nesting included", () => {
+			expect(
+				read(`:global {
+	[data-component="tabs"] { color: red; &:hover { color: blue; } }
+	@scope ([data-component="tabs"]) to ([data-component]) { [data-part="tab"] { margin: 0; } }
+}`),
+			).toEqual([{ name: "tabs", kind: "plain", rootBlocks: [expect.any(String)], scopes: 1 }]);
+		});
+
+		it("reads :global(root) and :global root as global CSS, with the root's place kept", () => {
+			const model = analyze(
+				parseSvelte(
+					`<div></div>\n<style>\n:global([data-component="tabs"]:hover) { color: red; }\n:global [data-component="card"] [data-part="title"] { color: red; }\n</style>`,
+				),
+				defaults,
+			);
+			expect(
+				model.components.map((component) => [component.name, model.sheets[component.sheet]?.kind]),
+			).toEqual([
+				["tabs", "plain"],
+				["card", "plain"],
+			]);
+			const tabs = model.components[0]?.rootBlocks[0]?.at;
+			expect(tabs && tabs.node.toString().slice(tabs.index, tabs.endIndex)).toBe('[data-component="tabs"]');
+		});
+
+		it("splits the file into scoped and global CSS, as Vue's two blocks", () => {
+			expect(
+				read(`[data-component="tabs"] { color: red; }
+:global { @scope ([data-component="tabs"]) to ([data-component]) { [data-part="tab"] { margin: 0; } } }`),
+			).toEqual([
+				{ name: "tabs", kind: "scoped", rootBlocks: [expect.any(String)], scopes: 0 },
+				{ name: "tabs", kind: "plain", rootBlocks: [], scopes: 1 },
+			]);
+		});
+
+		it("keeps the escapes: :global() inside a rule, a scope, a list or part of a compound", () => {
+			const css = `[data-component="tabs"] :global([data-part="x"]) { color: red; }
+[data-component="tabs"] { :global { [data-part="y"] { color: red; } } }
+@scope ([data-component="tabs"]) to ([data-component]) { :global([data-part="z"]) { color: red; } }
+:global([data-component="tabs"]), [data-part="tab"] { color: red; }
+:global([data-component="tabs"]):hover { color: red; }`;
+			expect(read(css).map(({ name, kind }) => [name, kind])).toEqual([["tabs", "scoped"]]);
+		});
+	});
 });

@@ -148,6 +148,12 @@ interface Context {
 	/** Directly inside `@scope`: `:scope` and `&` stand for the scope's root. */
 	readonly scopeTop: boolean;
 	readonly sheet: number;
+	/**
+	 * In a Svelte file's scoped `<style>`: the sheet its global CSS goes in, made when first asked for. Svelte ships a
+	 * top-level `:global { }` block, and a rule each of whose selectors starts with `:global(…)` or `:global `, without
+	 * the file's class, so they're read as global CSS beside the scoped CSS, as a Vue file's two blocks are.
+	 */
+	readonly globalSheet: (() => number) | undefined;
 	/** The settings' part attribute, lowercased: `data-part`. */
 	readonly partAttribute: string;
 }
@@ -183,13 +189,18 @@ export function walk(root: Root | Document, partAttribute = defaults.partAttribu
 		unknowns: [],
 	};
 
-	for (const sheetRoot of roots) {
-		const kind = sheetKind(sheetRoot, path);
+	const sheetOf = (kind: SheetKind): number => {
 		let sheet = kind === "module" ? undefined : shared.get(kind);
 		if (sheet === undefined) {
 			sheet = sheets.push(kind) - 1;
 			if (kind !== "module") shared.set(kind, sheet);
 		}
+		return sheet;
+	};
+	const svelte = path !== undefined && /\.svelte$/i.test(path);
+	for (const sheetRoot of roots) {
+		const kind = sheetKind(sheetRoot, path);
+		const sheet = sheetOf(kind);
 		walkContainer(
 			sheetRoot,
 			{
@@ -200,6 +211,7 @@ export function walk(root: Root | Document, partAttribute = defaults.partAttribu
 				scope: undefined,
 				scopeTop: false,
 				sheet,
+				globalSheet: svelte && kind === "scoped" ? () => sheetOf("plain") : undefined,
 				partAttribute,
 			},
 			found,
@@ -259,8 +271,16 @@ function walkContainer(container: Container, context: Context, found: Found, dec
 	found.blocks.push(...blocksOf(run, unread || (empty && container.type === "rule")));
 }
 
-function visitRule(rule: Rule, context: Context, found: Found): void {
-	const parsed = parseSelectorList(rule.selector);
+function visitRule(rule: Rule, ruleContext: Context, found: Found): void {
+	let context = ruleContext;
+	const global = svelteGlobal(rule, context);
+	if (global === "block") {
+		// A `:global { }` block only says where what it holds goes.
+		walkContainer(rule, { ...context, sheet: context.globalSheet?.() ?? context.sheet }, found);
+		return;
+	}
+	const parsed = global ? { selectors: global } : parseSelectorList(rule.selector);
+	if (global) context = { ...context, sheet: context.globalSheet?.() ?? context.sheet };
 	if ("reason" in parsed) {
 		unknown(found, context, rule, parsed.reason, parsed.detail);
 		return;
@@ -356,7 +376,55 @@ function visitComment(comment: Comment, context: Context, found: Found): void {
 	if (context.parents || !isDocComment(comment)) return;
 	let next = comment.next();
 	while (next?.type === "comment") next = next.next();
-	found.docComments.push({ node: comment, next, sheet: context.sheet });
+	// A tag before a Svelte rule in global CSS goes with the rule.
+	const global = next?.type === "rule" ? svelteGlobal(next, context) : undefined;
+	const sheet = Array.isArray(global) ? (context.globalSheet?.() ?? context.sheet) : context.sheet;
+	found.docComments.push({ node: comment, next, sheet });
+}
+
+/**
+ * How a Svelte scoped `<style>` ships a rule written at its top level (or in `@media`, `@supports`, `@layer`), as its
+ * compiler does: `"block"` for a `:global { }` block, whose rules all ship without the file's class; the selectors
+ * without their `:global` when each one starts with `:global(…)` around a whole compound, or with `:global` and a
+ * combinator, so the compound it names ships as written; undefined otherwise. A list with one scoped selector stays
+ * scoped, with `:global()` as the escape it is there. So does `:global()` inside a rule or a scope, and around part of
+ * a compound (`:global(.card):hover`): those reach one piece, as the escapes do.
+ */
+function svelteGlobal(rule: Rule, context: Context): "block" | parser.Selector[] | undefined {
+	if (!context.globalSheet || context.inRule || context.scope !== undefined) return undefined;
+	if (rule.selector.trim() === ":global") return "block";
+	if (!/:global/i.test(rule.selector)) return undefined;
+	const parsed = parseSelectorList(rule.selector);
+	if ("reason" in parsed) return undefined;
+	const unwrapped = parsed.selectors.map(unwrapGlobal);
+	return unwrapped.every((one) => one !== undefined) ? unwrapped : undefined;
+}
+
+/** `:global(X) Y` as `X Y`, and `:global Y` as `Y`, with each node's place in the rule's selector kept. */
+function unwrapGlobal(selector: parser.Selector): parser.Selector | undefined {
+	const nodes = selector.nodes.filter((node) => node.type !== "comment");
+	const [first, next] = nodes;
+	if (first?.type !== "pseudo" || first.value.toLowerCase() !== ":global") return undefined;
+	const rest = nodes.slice(1).map((node) => node.clone());
+	if (first.nodes.length === 0) {
+		// `:global Y`: the combinator after it goes too.
+		if (next?.type !== "combinator" || rest.length < 2) return undefined;
+		return selectorOf(selector, rest.slice(1));
+	}
+	// The pseudo must be the whole first compound.
+	if (next !== undefined && next.type !== "combinator") return undefined;
+	const [inner, ...others] = first.nodes;
+	if (!inner || others.length > 0) return undefined;
+	const innerNodes = inner.nodes.filter((node) => node.type !== "comment").map((node) => node.clone());
+	if (innerNodes.length === 0 || innerNodes.some((node) => node.type === "combinator")) return undefined;
+	return selectorOf(selector, [...innerNodes, ...rest]);
+}
+
+function selectorOf(like: parser.Selector, nodes: parser.Node[]): parser.Selector {
+	const made = like.clone();
+	made.removeAll();
+	for (const node of nodes) made.append(node);
+	return made;
 }
 
 function blockOf(

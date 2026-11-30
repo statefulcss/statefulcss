@@ -811,6 +811,17 @@ testRule(noUndeclaredStateVariables, {
 			`,
 		},
 		{
+			description:
+				"a top-level @include may write the root block, beside a rule from the root to its pseudo-element",
+			code: `
+				@include tabs-root;
+				.tabs::before { content: ""; }
+				@scope (.tabs) to ([data-component]) {
+					[data-part="list"] { gap: var(--p-list-gap); --_ink: inherit; color: var(--_ink); }
+				}
+			`,
+		},
+		{
 			description: "an @include on a part may declare its own state variable",
 			code: `
 				.card { --s-color: red; color: var(--s-color); }

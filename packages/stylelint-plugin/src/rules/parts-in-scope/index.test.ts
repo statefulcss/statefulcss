@@ -1266,6 +1266,107 @@ testRule(partsInScope, {
 			],
 		},
 		{
+			description: "a CSS Modules @value, which writes no rule",
+			code: `
+				@value ink: navy;
+				@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }
+			`,
+			warnings: [
+				{
+					message: `Style the parts of "tabs" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
+					line: 2,
+					column: 8,
+					endLine: 2,
+					endColumn: 55,
+				},
+			],
+		},
+		{
+			description: "a Sass @use, which writes no rule",
+			code: `
+				@use "sass:math";
+				@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }
+			`,
+			skip: { css: "Sass modules are SCSS", vue: "Sass modules are SCSS" },
+			warnings: [
+				{
+					message: `Style the parts of "tabs" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
+					line: 2,
+					column: 8,
+					endLine: 2,
+					endColumn: 55,
+				},
+			],
+		},
+		{
+			description: "a Sass @forward, which writes no rule",
+			code: `
+				@forward "tokens";
+				@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }
+			`,
+			skip: { css: "Sass modules are SCSS", vue: "Sass modules are SCSS" },
+			warnings: [
+				{
+					message: `Style the parts of "tabs" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
+					line: 2,
+					column: 8,
+					endLine: 2,
+					endColumn: 55,
+				},
+			],
+		},
+		{
+			description: "a Sass @mixin, which writes its rules only where it's included",
+			code: `
+				@mixin pad { padding: 1rem; }
+				@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }
+			`,
+			skip: { css: "a mixin is SCSS", vue: "a mixin is SCSS" },
+			warnings: [
+				{
+					message: `Style the parts of "tabs" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
+					line: 2,
+					column: 8,
+					endLine: 2,
+					endColumn: 55,
+				},
+			],
+		},
+		{
+			description: "a Sass @function, which writes no rule",
+			code: `
+				@function double($n) { @return $n * 2; }
+				@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }
+			`,
+			skip: { css: "a function is SCSS", vue: "a function is SCSS" },
+			warnings: [
+				{
+					message: `Style the parts of "tabs" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
+					line: 2,
+					column: 8,
+					endLine: 2,
+					endColumn: 55,
+				},
+			],
+		},
+		{
+			description: "another scope whose root core can't read, which can't hold a root block",
+			code: `
+				@scope (#{$other}) { aside { color: red; } }
+				@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { display: flex; } }
+			`,
+			skip: { css: "interpolation is SCSS", vue: "interpolation is SCSS" },
+			warnings: [
+				{
+					message: `Style the parts of "tabs" in the file that holds its root block. To style it from here, make this a component of its own in a slot, or set its component variables.`,
+					line: 2,
+					column: 8,
+					endLine: 2,
+					endColumn: 55,
+				},
+			],
+		},
+		{
 			description: "a root block for another component only",
 			code: `
 				[data-component="tab"] { display: grid; }

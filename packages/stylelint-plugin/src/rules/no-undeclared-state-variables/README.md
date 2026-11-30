@@ -169,6 +169,10 @@ Reported:
 Fixed: the title declares it.
 
 ```css
+.card {
+	display: grid;
+}
+
 @scope (.card) to ([data-component]) {
 	[data-part="title"] {
 		font-weight: 600;

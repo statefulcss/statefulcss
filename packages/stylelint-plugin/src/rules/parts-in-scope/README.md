@@ -54,6 +54,10 @@ Reported:
 Fixed:
 
 ```css
+[data-component="button"] {
+	display: inline-flex;
+}
+
 @scope ([data-component="button"]) to ([data-component]) {
 	[data-part="icon"] {
 		inline-size: 1em;
@@ -189,6 +193,10 @@ A part inside a utility-classed wrapper is missed.
 Reported:
 
 ```css
+[data-component="card"] {
+	display: grid;
+}
+
 @scope ([data-component="card"]) to ([class]) {
 	[data-part="title"] {
 		font-weight: 600;
@@ -199,6 +207,10 @@ Reported:
 Fixed:
 
 ```css
+[data-component="card"] {
+	display: grid;
+}
+
 @scope ([data-component="card"]) to ([data-component]) {
 	[data-part="title"] {
 		font-weight: 600;
@@ -312,6 +324,10 @@ Fixed:
 Reported:
 
 ```css
+[data-component="button"] {
+	display: inline-flex;
+}
+
 @scope ([data-component="button"]) to ([data-component]) {
 	& > [data-part="icon"] {
 		inline-size: 1em;
@@ -326,6 +342,10 @@ Reported:
 Fixed, by hand:
 
 ```css
+[data-component="button"] {
+	display: inline-flex;
+}
+
 @scope ([data-component="button"]) to ([data-component]) {
 	:scope > [data-part="icon"] {
 		inline-size: 1em;
@@ -342,6 +362,10 @@ Fixed, by hand:
 ```astro
 <!-- Reported: Astro ships the limit as `[data-component]` with the file's scope added, so it stops only at components written in this file -->
 <style>
+	[data-component="card"] {
+		display: grid;
+	}
+
 	@scope ([data-component="card"]) to ([data-component]) {
 		[data-part="title"] {
 			font-weight: 600;
@@ -351,6 +375,10 @@ Fixed, by hand:
 
 <!-- Fixed -->
 <style>
+	[data-component="card"] {
+		display: grid;
+	}
+
 	@scope ([data-component="card"]) to (:global([data-component])) {
 		[data-part="title"] {
 			font-weight: 600;

@@ -539,6 +539,50 @@ describe("recommended in Astro and Svelte components", () => {
 			}
 			</style>
 		`;
+		// The scoped block names the root only for its pseudo-element: the root block is still the plain one.
+		const pseudo = `
+			<template><div class="tabs" data-component></div></template>
+			<style>
+			.tabs {
+				--p-list-gap: 0;
+				--_ink: navy;
+				&[data-size="large"] { --p-list-gap: 1rem; }
+			}
+			</style>
+			<style scoped>
+			.tabs::before { content: ""; }
+			@scope (.tabs) to ([data-component]) {
+				[data-part="list"] { gap: var(--p-list-gap); --_ink: inherit; color: var(--_ink); }
+			}
+			</style>
+		`;
+		// The scoped block reads the root's part variable on its pseudo-element, with no scope.
+		const readOnRoot = `
+			<template><div class="tabs" data-component></div></template>
+			<style>
+			.tabs {
+				--p-after-opacity: 0;
+				&[data-mode="alt"] { --p-after-opacity: 1; }
+			}
+			</style>
+			<style scoped>
+			.tabs { &::after { content: ""; opacity: var(--p-after-opacity); } }
+			</style>
+		`;
+		// A root block for another component, tagged with this one's name, doesn't hold this one's root.
+		const otherRoot = `
+			<template><div class="tabs" data-component></div></template>
+			<style>
+			/** @component tabs */
+			.toolbar { color: red; }
+			</style>
+			<style scoped>
+			/** @component panel */
+			@scope (.tabs) to ([data-component]) {
+				[data-part="list"] { gap: 0; }
+			}
+			</style>
+		`;
 		const alone = (style: string, limit: string) => `
 			<div class="tabs" data-component></div>
 			${style}
@@ -555,6 +599,9 @@ describe("recommended in Astro and Svelte components", () => {
 					"src/alone.vue": `<template><div></div></template>\n${alone("<style scoped>", "[data-component]")}`,
 					"src/alone.astro": alone("<style>", ":global([data-component])"),
 					"src/alone.svelte": alone("<style>", "[data-component]"),
+					"src/pseudo.vue": pseudo,
+					"src/read-on-root.vue": readOnRoot,
+					"src/other-root.vue": otherRoot,
 				},
 				components,
 			),
@@ -563,6 +610,9 @@ describe("recommended in Astro and Svelte components", () => {
 			[path.join("src", "alone.vue")]: ["5: statefulcss/parts-in-scope"],
 			[path.join("src", "alone.astro")]: ["3: statefulcss/parts-in-scope"],
 			[path.join("src", "alone.svelte")]: ["3: statefulcss/parts-in-scope"],
+			[path.join("src", "pseudo.vue")]: [],
+			[path.join("src", "read-on-root.vue")]: [],
+			[path.join("src", "other-root.vue")]: ["8: statefulcss/parts-in-scope"],
 		});
 	});
 });

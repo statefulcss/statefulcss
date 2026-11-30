@@ -6,7 +6,7 @@ import type { Block, Component, Declaration, Element, Id, Model, Read, Variable 
 
 import { listOf, nameOf } from "../names.js";
 import { ownershipOf, type Ownership } from "../ownership.js";
-import { partsInOtherSheet, rootInOtherSheet, rootInSheet, unknownOutsideBlocks } from "../root-block.js";
+import { rootBlockInOtherSheet, styledInOtherSheet, unknownOutsideBlocks } from "../root-block.js";
 import { defineRule, type Finding } from "../rule.js";
 
 const messages = {
@@ -385,26 +385,28 @@ function componentHasUnknown(context: Context, element: Element): boolean {
 }
 
 /**
- * Whether the component's root block is in the file but not where the model shows it: in another sheet of the file (a
- * Vue file's plain `<style>` beside its `<style scoped>`), or perhaps in syntax core can't read outside any block. What
+ * Whether the component's root block may be in the file but not where the model shows it: in another sheet of the file
+ * (a Vue file's plain `<style>` beside its `<style scoped>`), or perhaps in syntax core can't read outside any block. What
  * the root declares can't be checked here. A root block in another file is no excuse: parts are styled only in the
  * file that holds it, and `parts-in-scope` reports a scope without it.
  */
 function rootUnseen(context: Context, component: Component): boolean {
-	if (rootInSheet(component)) return false;
-	return context.unknownOutsideBlocks || rootInOtherSheet(context.model, component);
+	if (rootBlockInOtherSheet(context.model, component)) return true;
+	return !component.hasRootBlock && context.unknownOutsideBlocks;
 }
 
 /**
  * Whether the elements a variable is for are styled where the model shows them. Parts are styled only in the file
- * that holds the root block, so they are, unless another sheet of the file styles them, or syntax core can't read
+ * that holds the root block, so they are, unless another sheet of the file styles the component, or syntax core can't read
  * outside any block may. A variable named only for the root's own pseudo-elements is always in view: the root block
  * styles them.
  */
 function partsInView(context: Context, element: Element, variable: Variable): boolean {
 	const { model, ownership } = context;
 	const component = ownership.component(element);
-	if (!component || component.scopes.length > 0) return true;
+	if (!component) return true;
+	if (styledInOtherSheet(model, component)) return false;
+	if (component.scopes.length > 0) return true;
 	const forOwnPseudoElements =
 		variable.namedFor.length > 0 &&
 		variable.namedFor.every((id) => {
@@ -412,7 +414,7 @@ function partsInView(context: Context, element: Element, variable: Variable): bo
 			return named?.kind === "pseudo-element" && named.host === variable.element;
 		});
 	if (forOwnPseudoElements) return true;
-	return !context.unknownOutsideBlocks && !partsInOtherSheet(model, component);
+	return !context.unknownOutsideBlocks;
 }
 
 /** Where a change is written: the block's conditions, else its queries. */

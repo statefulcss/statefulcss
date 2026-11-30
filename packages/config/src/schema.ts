@@ -128,8 +128,7 @@ export const configSchema = z
 			// The whole default, so editors show it; a config that names some checks gets the rest filled in.
 			.prefault(() => Object.fromEntries(checkIds.map((id) => [id, "error" as const])))
 			.meta({
-				description:
-					'How the CLI reports each of its checks across files: "error", "warning" or "off". Every check is an error by default.',
+				description: `How the CLI reports each of its checks across files. "error", the default, keeps the check's own errors and warnings; "warning" makes them all warnings; "off" turns the check off.`,
 				expected: 'an object of check ids, each "error", "warning" or "off"',
 				examples: [{ "component-names": "warning" }],
 			}),

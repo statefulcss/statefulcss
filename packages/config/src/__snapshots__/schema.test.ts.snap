@@ -47,7 +47,7 @@ exports[`jsonSchema > matches the snapshot 1`] = `
         "component-variable-owners": "error",
         "query-variable-owners": "error",
       },
-      "description": "How the CLI reports each of its checks across files: "error", "warning" or "off". Every check is an error by default.",
+      "description": "How the CLI reports each of its checks across files. "error", the default, keeps the check's own errors and warnings; "warning" makes them all warnings; "off" turns the check off.",
       "examples": [
         {
           "component-names": "warning",

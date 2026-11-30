@@ -4,6 +4,8 @@ import valueParser from "postcss-value-parser";
 export interface ValueRead {
 	readonly name: string;
 	readonly hasFallback: boolean;
+	/** The fallback's text as written, without the comma and the spaces around it; undefined with none. */
+	readonly fallback: string | undefined;
 	/** It sits inside another `var()`'s fallback. */
 	readonly inFallback: boolean;
 	/**
@@ -43,7 +45,8 @@ function collect(
 		const [first] = node.nodes.filter((inner) => inner.type !== "space" && inner.type !== "comment");
 		if (first?.type !== "word" || !first.value.startsWith("--")) continue;
 		const comma = node.nodes.findIndex((inner) => inner.type === "div" && inner.value === ",");
-		found.push({ name: first.value, hasFallback: comma !== -1, inFallback, position });
+		const fallback = comma === -1 ? undefined : valueParser.stringify(node.nodes.slice(comma + 1)).trim();
+		found.push({ name: first.value, hasFallback: comma !== -1, fallback, inFallback, position });
 		if (comma !== -1) collect(node.nodes.slice(comma + 1), position, true, found);
 	}
 }

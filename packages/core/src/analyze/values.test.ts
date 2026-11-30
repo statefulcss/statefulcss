@@ -25,6 +25,19 @@ describe("the variables a value reads", () => {
 		]);
 	});
 
+	it("a fallback's text, as written", () => {
+		const fallbacks = (value: string) => readsOf(value).map((read) => [read.name, read.fallback]);
+		expect(fallbacks("var(--c-card-gap, var(--t-space-2))")).toEqual([
+			["--c-card-gap", "var(--t-space-2)"],
+			["--t-space-2", undefined],
+		]);
+		expect(fallbacks("var(--a ,  1rem  2rem )")).toEqual([["--a", "1rem  2rem"]]);
+		expect(fallbacks("var(--a, calc(1px + 2px))")).toEqual([["--a", "calc(1px + 2px)"]]);
+		// An empty fallback is still one: the property falls back to nothing instead of being invalid.
+		expect(fallbacks("var(--a,)")).toEqual([["--a", ""]]);
+		expect(fallbacks("var(--a)")).toEqual([["--a", undefined]]);
+	});
+
 	it("one word of the value: a shorthand's slot, or an item of a list", () => {
 		expect(reads("var(--s-outline-width) solid var(--t-color-ring-base)")).toEqual([
 			["--s-outline-width", "word", false, false],

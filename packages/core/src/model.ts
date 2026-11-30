@@ -449,6 +449,8 @@ export interface Read {
 	/** Undefined for a style query. */
 	readonly declaration: Id | undefined;
 	readonly hasFallback: boolean;
+	/** The fallback's text as written, without the comma and the spaces around it; undefined with none. */
+	readonly fallback: string | undefined;
 	/** It sits inside another `var()`'s fallback. */
 	readonly inFallback: boolean;
 	/** The whole value; one word of it (a shorthand's slot); or inside a function such as `calc()`. */

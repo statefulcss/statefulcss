@@ -86,6 +86,7 @@ export function declarations(
 					via: "style-query",
 					declaration: undefined,
 					hasFallback: false,
+					fallback: undefined,
 					inFallback: false,
 					position: "whole",
 				});

@@ -5,7 +5,7 @@ import type { Root } from "postcss";
  * page, a `scoped` one only its component, and a `module` one is a CSS Module. An Astro file scopes its `<style>`
  * blocks to the component unless they're `is:global` or `is:inline`. A Svelte file's `<style>` written at the top
  * level of the file is scoped, whatever its attributes: the compiler adds the file's class to its selectors, except
- * those written in `:global()` or a `:global { }` block. A Svelte `<style>` inside an element or a block (`{#if}`,
+ * those written in `:global()` or a `:global { }` block. The walk reads that global CSS as a plain sheet beside it. A Svelte `<style>` inside an element or a block (`{#if}`,
  * `<svelte:head>`) isn't the component's stylesheet; it ships as a plain tag. Elsewhere, `*.module.css` (or `.scss`)
  * is a CSS Module and anything else is plain.
  */

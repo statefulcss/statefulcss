@@ -39,6 +39,8 @@ describe("component-names", () => {
 			// The global block matches the scoped component's elements too.
 			["scoped-and-global", ["error src/Card.astro:3:2 src/styles/card.css:1:1"]],
 			["svelte-and-global", ["error src/Card.svelte:4:1 src/styles/card.css:1:1"]],
+			// Svelte ships a root written in `:global()` without the file's class.
+			["svelte-global-root-and-global", ["error src/Card.svelte:4:9 src/styles/card.css:1:1"]],
 			["vue-plain-and-global", ["error src/Card.vue:4:1 src/styles/card.css:1:1"]],
 			// A <style> inside <svelte:head> ships as a plain tag.
 			["svelte-head-and-global", ["error src/Card.svelte:3:1 src/styles/card.css:1:1"]],
@@ -99,8 +101,6 @@ describe("component-names", () => {
 			"ignored-and-nested",
 			// .html isn't in the default files.
 			"html-off-by-default",
-			// A root inside :global() isn't read, so nothing is reported for it.
-			"global-escape-in-svelte",
 			// A rule that only names the root on its way to a part doesn't define the component.
 			"part-only-mention",
 			// A <style> inside an expression is text the page shows.

@@ -11,7 +11,7 @@ import { checkComponentVariableOwners, componentVariableOwners } from "./checks/
 import { checkQueryVariableOwners, queryVariableOwners } from "./checks/query-variable-owners.js";
 import type { Finding } from "./checks/finding.js";
 import { factsOf, type FileFacts, locator, unreadFacts } from "./facts.js";
-import { listFiles, relativePath } from "./files.js";
+import { isProjectFile, listFiles, relativePath } from "./files.js";
 import { joinGraph, type ProjectGraph } from "./graph.js";
 import { parseFile, stylesNotRead } from "./parse.js";
 
@@ -26,36 +26,135 @@ export interface Project {
 	/** The config file the settings came from; undefined with none. */
 	readonly configFile: string | undefined;
 	readonly settings: Settings;
+	/** Joined when first asked for after a change. */
 	readonly graph: ProjectGraph;
 	/** Every check's findings, from the current graph, in the order of their places. */
 	findings(): Finding[];
+	/**
+	 * Reads one file again: from disk, or from the text an editor or a bundler holds, saved or not. A path that isn't
+	 * a file of the project (the globs leave it out, or it's gone) leaves the project, if it was in it. A file whose
+	 * text has the same hash keeps its facts, and the graph stays.
+	 */
+	update(file: string, text?: string): Promise<void>;
+	/** The file is gone. */
+	remove(file: string): Promise<void>;
+	/**
+	 * The config changed: finds it again, lists the files and reads them all. When the config can't be read, the
+	 * project stays as it was and the error is thrown.
+	 */
+	reload(): Promise<void>;
 }
 
 /**
  * Finds the config, lists the project's files and reads them all. A file that can't be read is in the graph with its
  * reason; nothing in it reaches the indexes.
  *
+ * Changes made with `update`, `remove` and `reload` run one at a time, in the order they were asked for, so the last
+ * one asked for wins.
+ *
  * @throws {ConfigError} When the config can't be read or checked.
  */
 export async function openProject(options: OpenOptions = {}): Promise<Project> {
 	const start = path.resolve(options.folder ?? process.cwd());
+	let state = await readProject(start);
+	let graph: ProjectGraph | undefined;
+	let findings: Finding[] | undefined;
+	const changed = (): void => {
+		graph = undefined;
+		findings = undefined;
+	};
+	const joined = (): ProjectGraph =>
+		(graph ??= joinGraph(state.folder, state.settings, [...state.facts.values()]));
+
+	// One change at a time: a slow read must not land after a later one.
+	let queue: Promise<unknown> = Promise.resolve();
+	const inTurn = (change: () => Promise<void>): Promise<void> => {
+		const next = queue.then(change);
+		queue = next.catch(() => {});
+		return next;
+	};
+
+	const removeNow = (file: string): void => {
+		if (state.facts.delete(relativePath(state.folder, path.resolve(state.folder, file)))) changed();
+	};
+
+	return {
+		get folder() {
+			return state.folder;
+		},
+		get configFile() {
+			return state.configFile;
+		},
+		get settings() {
+			return state.settings;
+		},
+		get graph() {
+			return joined();
+		},
+		findings: () => (findings ??= runChecks(joined())),
+		update: (file, text) =>
+			inTurn(async () => {
+				const { folder, settings } = state;
+				const absolute = path.resolve(folder, file);
+				if (!(await isProjectFile(folder, settings, absolute))) {
+					removeNow(absolute);
+					return;
+				}
+				const relative = relativePath(folder, absolute);
+				let source = text;
+				if (source === undefined) {
+					try {
+						source = await readFile(absolute, "utf8");
+					} catch (error) {
+						// Gone since it was looked at: as a fresh read would find it.
+						if ((error as NodeJS.ErrnoException).code === "ENOENT") {
+							removeNow(absolute);
+							return;
+						}
+						state.facts.set(relative, await readFacts(folder, absolute, settings));
+						changed();
+						return;
+					}
+				}
+				// The same text gives the same facts: a save without changes costs one hash.
+				if (state.facts.get(relative)?.hash === hashOf(source)) return;
+				state.facts.set(relative, await factsFromText(folder, absolute, source, settings));
+				changed();
+			}),
+		remove: (file) => inTurn(async () => removeNow(file)),
+		reload: () =>
+			inTurn(async () => {
+				state = await readProject(start);
+				changed();
+			}),
+	};
+}
+
+interface ProjectState {
+	readonly folder: string;
+	readonly configFile: string | undefined;
+	readonly settings: Settings;
+	/** By path from the folder. */
+	readonly facts: Map<string, FileFacts>;
+}
+
+async function readProject(start: string): Promise<ProjectState> {
 	// The search starts in a folder's own files, so it asks from a file inside it.
 	const found = await findConfig(path.join(start, "statefulcss.config.json"));
 	const folder = found.file ? found.folder : start;
 	const settings = found.settings;
-
 	const files = await listFiles(folder, settings);
 	const facts = await Promise.all(files.map((file) => readFacts(folder, file, settings)));
-	const graph = joinGraph(folder, settings, facts);
-	let findings: Finding[] | undefined;
-
 	return {
 		folder,
 		configFile: found.file,
 		settings,
-		graph,
-		findings: () => (findings ??= runChecks(graph)),
+		facts: new Map(facts.map((one) => [one.path, one])),
 	};
+}
+
+function hashOf(text: string): string {
+	return createHash("sha256").update(text).digest("hex");
 }
 
 /** One file's facts, from its text on disk. */
@@ -79,7 +178,7 @@ export async function factsFromText(
 	settings: Settings,
 ): Promise<FileFacts> {
 	const relative = relativePath(folder, file);
-	const hash = createHash("sha256").update(text).digest("hex");
+	const hash = hashOf(text);
 	const parsed = await parseFile(file, relative, text, folder);
 	if ("notRead" in parsed) return unreadFacts(relative, hash, parsed.notRead);
 	const embedded = parsed.root.type === "document";

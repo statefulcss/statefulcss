@@ -112,6 +112,51 @@ describe("statefulcss check --watch", () => {
 		expect(await watch.stop()).toBe(0);
 	});
 
+	it("prints again when a file can't be read, though the findings stay the same", async () => {
+		const folder = await project({ "a.css": card });
+		const watch = watching(folder, "--verbose");
+		await watch.until("✔ No problems");
+		await quiet();
+		await write(folder, "broken.css", "a {");
+		await watch.until("1 file wasn't read");
+		expect(await watch.stop()).toBe(0);
+	});
+
+	it("keeps the files changed with a broken config, and says when the config is read again", async () => {
+		const folder = await project({ "a.css": card, "b.css": card.replace("card", "tabs") });
+		const watch = watching(folder);
+		await watch.until("✔ No problems");
+		await quiet();
+		await writeFile(path.join(folder, "statefulcss.config.json"), '{ "files": 3 }\n');
+		await write(folder, "b.css", card);
+		await watch.until("files", 1, "error");
+		await watch.until("✖ 1 error");
+
+		// Ignored folders say nothing, even with a config's name.
+		const errors = watch.output.error;
+		await write(folder, "node_modules/x/package.json", "{}");
+		await write(folder, ".git/package.json", "{}");
+		await quiet();
+		expect(watch.output.error).toBe(errors);
+
+		await writeFile(path.join(folder, "statefulcss.config.json"), "{}\n");
+		await watch.until("The config is read again.");
+		expect(await watch.stop()).toBe(0);
+	});
+
+	it("ends with 2 when the project's folder is gone", async () => {
+		const parent = await project({});
+		const folder = path.join(parent, "child");
+		await write(folder, "statefulcss.config.json", "{}\n");
+		await write(folder, "a.css", card);
+		const watch = watching(folder);
+		await watch.until("✔ No problems");
+		await quiet();
+		await rm(folder, { recursive: true });
+		await watch.until("is gone", 1, "error");
+		expect(await watch.stop()).toBe(2);
+	});
+
 	it("drops events in node_modules and dot folders", async () => {
 		const folder = await project({ "a.css": card });
 		const watch = watching(folder);

@@ -1,5 +1,6 @@
 // `statefulcss check --watch`: the same checks, run again as files change, until the run is stopped.
 import { type FSWatcher, watch } from "node:fs";
+import { stat } from "node:fs/promises";
 import path from "node:path";
 import { styleText } from "node:util";
 
@@ -21,7 +22,8 @@ export async function watchCheck(options: CheckOptions, io: Io, signal: AbortSig
 	// JSON prints one line for each report, so a tool reads them one at a time.
 	const space = options.format === "json" ? 0 : 2;
 	let last: string | undefined;
-	const print = (force: boolean): void => {
+	/** Prints the report when what it says changed: the findings, or what wasn't read. `heading` says why. */
+	const print = (heading = "Findings changed.", force = false): void => {
 		if (project.graph.files.length === 0) {
 			const text = noFiles(project, io);
 			if (force || last !== text) io.error(text);
@@ -29,14 +31,20 @@ export async function watchCheck(options: CheckOptions, io: Io, signal: AbortSig
 			return;
 		}
 		const { text, shown } = report(project, options, io, space);
-		const key = JSON.stringify(shown);
+		// Counts alone don't print again: a new file with nothing to report says nothing new.
+		const key = JSON.stringify([
+			shown,
+			project.graph.files.flatMap((file) =>
+				file.notRead || file.unknowns.length > 0 ? [[file.path, file.notRead, file.unknowns]] : [],
+			),
+		]);
 		if (!force && key === last) return;
 		if (last !== undefined && options.format !== "json")
-			io.out(paint(io, "dim", `\n${clock()} Findings changed.\n`));
+			io.out(paint(io, "dim", `\n${clock()} ${heading}\n`));
 		io.out(text);
 		last = key;
 	};
-	print(true);
+	print(undefined, true);
 	if (options.format !== "json") io.error(paint(io, "dim", "Watching for changes. Press Ctrl+C to stop.\n"));
 
 	let watcher: FSWatcher;
@@ -49,7 +57,8 @@ export async function watchCheck(options: CheckOptions, io: Io, signal: AbortSig
 
 	return new Promise<number>((resolve) => {
 		const pending = new Set<string>();
-		let reload = false;
+		// Read everything again once the watcher is on: what changed while the project was opening is caught here.
+		let reload = true;
 		let configBroken = false;
 		let timer: NodeJS.Timeout | undefined;
 		let running: Promise<void> | undefined;
@@ -65,25 +74,33 @@ export async function watchCheck(options: CheckOptions, io: Io, signal: AbortSig
 		};
 
 		const run = async (): Promise<void> => {
+			if (!(await isFolder(project.folder))) {
+				// As `check` fails on a folder that isn't there.
+				io.error(`The project's folder ${project.folder} is gone.\n`);
+				stop(exitCodes.failed);
+				return;
+			}
 			const paths = [...pending];
 			pending.clear();
 			const again = reload;
 			reload = false;
-			try {
-				if (again) {
+			// The files first: they count even when the config turns out broken.
+			for (const file of paths) await project.update(file);
+			let recovered = false;
+			if (again) {
+				try {
 					await project.reload();
-				} else {
-					for (const file of paths) await project.update(file);
+					recovered = configBroken;
+					configBroken = false;
+				} catch (error) {
+					// A broken config while it's being edited: say so, and go on with the last settings that worked.
+					if (!(error instanceof ConfigError)) throw error;
+					if (!stopped) io.error(`${error.message}\n`);
+					configBroken = true;
 				}
-				// After a broken config is fixed, the findings print again even when they're the same.
-				if (!stopped) print(again && configBroken);
-				if (again) configBroken = false;
-			} catch (error) {
-				// A broken config while it's being edited: say so, and go on with the last settings that worked.
-				if (!(error instanceof ConfigError)) throw error;
-				configBroken = true;
-				if (!stopped) io.error(`${error.message}\n`);
 			}
+			// After a broken config is fixed, the report prints again even when it's the same.
+			if (!stopped) print(recovered ? "The config is read again." : undefined, recovered);
 		};
 
 		const settle = (): void => {
@@ -106,16 +123,10 @@ export async function watchCheck(options: CheckOptions, io: Io, signal: AbortSig
 		watcher.on("change", (_type, name) => {
 			if (stopped) return;
 			const relative = typeof name === "string" ? name.split(path.sep).join("/") : "";
-			if (relative === "") {
-				// No name: the system dropped what changed, so the whole folder is read again, by hash.
-				pending.add(project.folder);
-			} else if (isConfigFile(relative)) {
-				reload = true;
-			} else if (!relative.split("/").some(neverRead)) {
-				pending.add(path.join(project.folder, relative));
-			} else {
-				return;
-			}
+			if (relative.split("/").some(neverRead)) return;
+			// No name means the system didn't say what changed: everything is read again, the config too, by hash.
+			if (relative === "" || isConfigFile(relative)) reload = true;
+			else pending.add(path.join(project.folder, relative));
 			settle();
 		});
 		watcher.on("error", (error) => {
@@ -124,6 +135,7 @@ export async function watchCheck(options: CheckOptions, io: Io, signal: AbortSig
 		});
 		watcher.on("close", () => stop(exitCodes.clean));
 		if (signal.aborted) stop(exitCodes.clean);
+		else settle();
 	});
 }
 
@@ -139,6 +151,13 @@ function isConfigFile(relative: string): boolean {
 /** Never part of a project: `node_modules` and dot folders. Their events are dropped before they cost anything. */
 function neverRead(name: string): boolean {
 	return name === "node_modules" || (name.startsWith(".") && name !== "." && name !== "..");
+}
+
+async function isFolder(folder: string): Promise<boolean> {
+	return stat(folder).then(
+		(stats) => stats.isDirectory(),
+		() => false,
+	);
 }
 
 function clock(): string {

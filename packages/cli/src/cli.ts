@@ -75,10 +75,7 @@ export function createProgram(
 		.option("--max-warnings <n>", "Fail when there are more warnings than this.", nonNegativeInteger)
 		.option("--quiet", "Print errors only. Warnings don't count toward --max-warnings.")
 		.option("--verbose", "Also list the files that weren't read, and why.")
-		.option(
-			"--watch",
-			"Check again as files change, printing only when the findings change. Ctrl+C stops it.",
-		)
+		.option("--watch", "Check again as files change, printing only when the report changes. Ctrl+C stops it.")
 		.action(async (options: CheckOptions) => {
 			result.code = options.watch ? await watchUntilStopped(options, io) : await runCheck(options, io);
 		});

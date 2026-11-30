@@ -1,7 +1,8 @@
 // Where a component's root block is. A component's parts are styled only in the file that holds its root block, so the
 // rules check a component's root and parts together. Core reads each kind of CSS in a file as one sheet: a Vue file's
-// `<style scoped>` blocks are one sheet and its plain `<style>` blocks another, each with its own components. A
-// component lives in one kind of CSS, so one styled in both is reported.
+// `<style scoped>` blocks are one sheet and its plain `<style>` blocks another, each with its own components, and a
+// Svelte `<style>`'s `:global` CSS is a sheet beside its scoped rules. A component lives in one kind of CSS, so one
+// styled in both is reported.
 import type { Component, Model, Position, Scope } from "@statefulcss/core";
 import type { AtRule, Node } from "postcss";
 

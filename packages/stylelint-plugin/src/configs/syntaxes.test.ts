@@ -675,6 +675,57 @@ describe("recommended in Astro and Svelte components", () => {
 		});
 	});
 
+	it("reports a Svelte component split between its scoped and its global CSS", async () => {
+		const svelte = (css: string) => `
+			<div class="tabs" data-component></div>
+			<style>
+			${css}
+			</style>
+		`;
+		expect(
+			await lintFiles(
+				project(),
+				{
+					// The scope moved into a :global { } block to keep its limit off the file's class.
+					"src/split-block.svelte": svelte(`.tabs { display: grid; }
+			:global {
+				@scope (.tabs) to ([data-component]) {
+					[data-part="list"] { gap: 0; }
+				}
+			}`),
+					// The root block written global, its scope scoped.
+					"src/split-root.svelte": svelte(`@scope (.tabs) to ([data-component]) {
+				[data-part="list"] { gap: 0; }
+			}
+			:global(.tabs) { display: grid; }`),
+					"src/split-start.svelte": svelte(`.tabs { display: grid; }
+			:global .tabs:hover { color: red; }`),
+					// Wholly global, or wholly scoped with the escapes: one kind each.
+					"src/global.svelte": svelte(`:global {
+				.tabs { display: grid; }
+				@scope (.tabs) to ([data-component]) {
+					[data-part="list"] { gap: 0; }
+				}
+			}`),
+					"src/escapes.svelte": svelte(`.tabs { display: grid; }
+			.tabs :global([data-part="content"]) { margin: 0; }
+			.tabs { :global { p { margin: 0; } } }
+			@scope (.tabs) to ([data-component]) {
+				[data-part="list"] { gap: 0; }
+				:global(p) { margin: 0; }
+			}`),
+				},
+				components,
+			),
+		).toEqual({
+			[path.join("src", "split-block.svelte")]: ["5: statefulcss/parts-in-scope"],
+			[path.join("src", "split-root.svelte")]: ["6: statefulcss/parts-in-scope"],
+			[path.join("src", "split-start.svelte")]: ["4: statefulcss/parts-in-scope"],
+			[path.join("src", "global.svelte")]: [],
+			[path.join("src", "escapes.svelte")]: [],
+		});
+	});
+
 	it("names where the component's other kind of CSS starts", async () => {
 		const file = path.join(project(), "src", "named.vue");
 		const code = `

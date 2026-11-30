@@ -606,7 +606,7 @@ function checkScopes(model: Model, settings: Settings, report: Report): void {
 
 /**
  * Every component styled in both the scoped and the global CSS of its file: a Vue file's `<style scoped>` and plain
- * `<style>`, an Astro file's `<style>` and `<style is:global>`. The two merge in the browser, the scoped CSS winning
+ * `<style>`, an Astro file's `<style>` and `<style is:global>`, a Svelte `<style>`'s scoped rules and its `:global`. The two merge in the browser, the scoped CSS winning
  * or the order deciding, and the rules can't check the component whole. Reported once, where the second kind starts.
  */
 function checkSplits(model: Model, report: Report): void {

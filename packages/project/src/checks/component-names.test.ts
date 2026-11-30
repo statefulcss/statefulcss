@@ -56,6 +56,10 @@ describe("component-names", () => {
 		});
 	});
 
+	it("warns for a class an @component tag names, beside an attribute root of the same name", async () => {
+		expect(await findingsIn("tagged-class-beside-attribute-root")).toEqual(["warning a.css:2:1 b.css:1:1"]);
+	});
+
 	it("warns for scoped root blocks, even when a plain block of the file only holds a scope", async () => {
 		expect(await findingsIn("vue-plain-scope-and-scoped-root")).toEqual(["warning A.vue:10:1 B.vue:2:1"]);
 	});
@@ -85,6 +89,8 @@ describe("component-names", () => {
 			"part-only-mention",
 			// A <style> inside an expression is text the page shows.
 			"style-in-expression",
+			// With attribute roots, a plain class is no component, whatever its name.
+			"utility-class-beside-attribute-root",
 		])("%s", async (fixture) => {
 			expect(await findingsIn(fixture)).toEqual([]);
 		});

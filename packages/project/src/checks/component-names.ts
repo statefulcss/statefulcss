@@ -3,7 +3,7 @@
 // stay apart (scoped blocks, or different root selectors) don't meet, but the name means two components in devtools,
 // in markup and in the typed module.
 import type { Location, RootBlock, RootIdentity } from "../facts.js";
-import type { ProjectGraph } from "../graph.js";
+import { namesComponent, type ProjectGraph } from "../graph.js";
 import type { Finding } from "./finding.js";
 
 export const componentNames = "component-names";
@@ -24,6 +24,7 @@ export function checkComponentNames(graph: ProjectGraph): Finding[] {
 			for (const block of component.rootBlocks) {
 				// A hashed class root ships under another name in every file, so it meets nothing.
 				if (block.isolation === "hashed") continue;
+				if (!namesComponent(block, component, graph.settings)) continue;
 				placed.push({
 					file: file.path,
 					name: component.name,

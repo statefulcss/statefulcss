@@ -6,6 +6,8 @@ export {
 	type FileFacts,
 	type Isolation,
 	type Location,
+	type RootBlock,
+	type RootIdentity,
 	type NotRead,
 } from "./facts.js";
 export { listFiles } from "./files.js";
@@ -13,6 +15,7 @@ export {
 	componentAt,
 	type ComponentRef,
 	joinGraph,
+	namesComponent,
 	type ProjectComponent,
 	type ProjectGraph,
 } from "./graph.js";

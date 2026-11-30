@@ -2,7 +2,19 @@
 // whenever a file's facts change.
 import type { Settings } from "@statefulcss/config";
 
-import type { ComponentFacts, FileFacts } from "./facts.js";
+import type { ComponentFacts, FileFacts, RootBlock } from "./facts.js";
+
+/**
+ * Whether a root block names a component under the settings. With attribute roots, a class names a component only
+ * when an `@component` tag says so: `.visually-hidden` in a utilities file is no component.
+ */
+export function namesComponent(block: RootBlock, component: ComponentFacts, settings: Settings): boolean {
+	return !(
+		settings.componentRoot === "attribute" &&
+		block.identity.kind === "class" &&
+		component.nameFrom !== "tag"
+	);
+}
 
 /** One component in one file: the file's path, and the component's index in its facts. */
 export interface ComponentRef {
@@ -34,7 +46,7 @@ export function joinGraph(folder: string, settings: Settings, unsorted: readonly
 	const byName = new Map<string, ComponentRef[]>();
 	for (const facts of files) {
 		facts.components.forEach((component, index) => {
-			if (component.rootBlocks.length === 0) return;
+			if (!component.rootBlocks.some((block) => namesComponent(block, component, settings))) return;
 			const definitions = byName.get(component.name) ?? [];
 			definitions.push({ file: facts.path, index });
 			byName.set(component.name, definitions);

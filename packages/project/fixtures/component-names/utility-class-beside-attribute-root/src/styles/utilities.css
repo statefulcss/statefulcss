@@ -1,0 +1,7 @@
+.app-container {
+	margin-inline: auto;
+}
+
+.visually-hidden {
+	clip-path: inset(50%);
+}

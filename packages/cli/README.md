@@ -36,6 +36,7 @@ statefulcss check [options]
 | Option               | What it does                                                     |
 | -------------------- | ---------------------------------------------------------------- |
 | `--project <folder>` | Where to look for the config. Default: the working directory.    |
+| `--format <name>`    | `stylish` for people (the default), or `json` for tools.         |
 | `--max-warnings <n>` | Fail when there are more warnings than this.                     |
 | `--quiet`            | Print errors only. Warnings don't count toward `--max-warnings`. |
 | `--verbose`          | Also list the files that weren't read, and why.                  |
@@ -45,8 +46,22 @@ statefulcss check [options]
 **What it checks:**
 
 - **`component-names`:** a component is defined once. Two files with the same root selector, where the build keeps their styles apart nowhere, are an error: `[data-component="card"]` in two `.css` files, or in a `.css` file and an Astro `<style>`. Two components with the same name whose styles stay apart, as in Astro, Vue scoped or Svelte `<style>` blocks, get a warning. A class root in a CSS Module is left out, tagged or not: it ships under its own name in each file. With `componentRoot: "attribute"`, the default, a plain class is no component unless an `@component` tag names it.
+- **`component-variable-owners`:** a `--c-*` name is read by one component. A component variable is global whatever the build does, so when two components read `--c-card-gap`, setting it changes both. It reports each pair of components that read the same names, scoped blocks and CSS Modules included. Any number of components may write it, to set it for the components inside them.
+- **`query-variable-owners`:** a `--q-*` name is written by one component. A query variable inherits, so with two writers an element can get its answer from the wrong one. A component and a global element (`:root`, `html`) writing it are two writers too. Any number of components may ask about it with `@container style()`.
+
+A file that only styles the parts of a component defined in another file, and a plain class under attribute roots, read and write nothing for the two variable checks.
+
+**Turning a check down or off:** the `checks` setting gives each check `"error"` (the default), `"warning"` or `"off"`. `"warning"` makes all of a check's findings warnings; `"error"` keeps the check's own, so `component-names` still warns about names whose styles stay apart.
+
+```json
+{
+	"checks": { "component-names": "warning" }
+}
+```
 
 **What it prints:** the findings by file, each with its other places, and a summary that always says what wasn't read: files it can't open or parse, and files with syntax it doesn't read, such as an `@include` or `#{$name}`. `--verbose` lists them. None of them changes the exit code.
+
+**`--format json`** prints one JSON object for tools: `version` (1), `project` (the project's folder), the counts of `files` read and `components` (each definition counts, so two CSS Modules with a `.root` each are two), the `findings`, and what wasn't checked: `notRead` (files), `notFullyRead` (syntax in a file that wasn't read) and `notChecked` (components with such syntax). Each finding has its `check`, `severity`, `message`, `at` (a place: `file` from the project's folder, `line`, `column`, `endLine`, `endColumn`) and `related` (its other places, each with a message). `--quiet` leaves warnings out of it too. When the run fails (exit code 2), nothing goes to stdout; the reason is on stderr.
 
 **Exit codes:**
 

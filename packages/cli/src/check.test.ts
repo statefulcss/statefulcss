@@ -50,7 +50,7 @@ describe("statefulcss check", () => {
 				"                also at src/styles/card.css:1:1",
 				"",
 				"✖ 1 error, 0 warnings",
-				"  2 files read, 1 component.",
+				"  2 files read, 2 components.",
 				"",
 			].join("\n"),
 		);
@@ -87,7 +87,7 @@ describe("statefulcss check", () => {
 
 		it("are left out with --quiet, and don't count toward --max-warnings", async () => {
 			const result = await check(folder, "--quiet", "--max-warnings", "0");
-			expect(result).toMatchObject({ code: 0, out: "✔ No problems\n  3 files read, 1 component.\n" });
+			expect(result).toMatchObject({ code: 0, out: "✔ No problems\n  3 files read, 3 components.\n" });
 		});
 	});
 
@@ -163,5 +163,66 @@ describe("statefulcss check", () => {
 		const result = await check(folder);
 		expect(result.code).toBe(1);
 		expect(result.out).toContain("also at b.css:1:1");
+	});
+
+	describe("--format json", () => {
+		it("prints the report tools read, with the findings and their related places", async () => {
+			const folder = await project({
+				"statefulcss.config.json": "{}",
+				"tab.css": '[data-component="tab"] {\n\tgap: var(--c-tab-list-gap);\n}\n',
+				"tab-list.css": '[data-component="tab-list"] {\n\tgap: var(--c-tab-list-gap);\n}\n',
+				"broken.css": '[data-component="broken"] {\n',
+				"card.scss": '[data-component="card"] {\n\t@include padded;\n}\n',
+			});
+			const result = await check(folder, "--format", "json");
+			expect(result.code).toBe(1);
+			const report = JSON.parse(result.out) as Record<string, unknown>;
+			expect(report).toMatchObject({
+				version: 1,
+				project: folder,
+				files: 3,
+				components: 3,
+				findings: [
+					{
+						check: "component-variable-owners",
+						severity: "error",
+						at: { file: "tab-list.css", line: 2, column: 2 },
+						related: [{ message: 'Also read by "tab".', at: { file: "tab.css", line: 2, column: 2 } }],
+					},
+				],
+				notRead: [{ file: "broken.css", reason: "syntax-error" }],
+				notFullyRead: [{ at: { file: "card.scss", line: 2 }, reason: "unknown-at-rule" }],
+				notChecked: [
+					{ component: "card", file: "card.scss", reason: "Holds syntax that wasn't read on the root." },
+				],
+			});
+		});
+
+		it("counts each definition as a component, and lists only defined components as not checked", async () => {
+			const folder = await project({
+				"statefulcss.config.json": '{ "componentRoot": "class" }',
+				"a.module.css": ".root { gap: 0; }\n",
+				"b.module.css": ".root { gap: 0; }\n",
+				"helper.scss": "[data-part='x'] { @include padded; }\n",
+			});
+			const report = JSON.parse((await check(folder, "--format", "json")).out) as Record<string, unknown>;
+			expect(report).toMatchObject({ components: 2, notChecked: [] });
+		});
+
+		it("leaves warnings out with --quiet", async () => {
+			const result = await check(
+				path.join(fixtures, "scoped-in-astro-vue-svelte"),
+				"--format",
+				"json",
+				"--quiet",
+			);
+			expect((JSON.parse(result.out) as { findings: unknown[] }).findings).toEqual([]);
+		});
+
+		it("exits with 2 for a format it doesn't have", async () => {
+			const result = await check(path.join(fixtures, "different-names"), "--format", "xml");
+			expect(result.code).toBe(2);
+			expect(result.error).toContain("stylish, json");
+		});
 	});
 });

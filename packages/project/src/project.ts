@@ -6,7 +6,9 @@ import path from "node:path";
 import { findConfig, type Settings } from "@statefulcss/config";
 import { analyze } from "@statefulcss/core";
 
-import { checkComponentNames } from "./checks/component-names.js";
+import { checkComponentNames, componentNames } from "./checks/component-names.js";
+import { checkComponentVariableOwners, componentVariableOwners } from "./checks/component-variable-owners.js";
+import { checkQueryVariableOwners, queryVariableOwners } from "./checks/query-variable-owners.js";
 import type { Finding } from "./checks/finding.js";
 import { factsOf, type FileFacts, locator, unreadFacts } from "./facts.js";
 import { listFiles, relativePath } from "./files.js";
@@ -52,7 +54,7 @@ export async function openProject(options: OpenOptions = {}): Promise<Project> {
 		configFile: found.file,
 		settings,
 		graph,
-		findings: () => (findings ??= [...checkComponentNames(graph)].sort(byPlace)),
+		findings: () => (findings ??= runChecks(graph)),
 	};
 }
 
@@ -99,6 +101,28 @@ export async function factsFromText(
 			})),
 		],
 	};
+}
+
+/**
+ * Every check's findings, as the `checks` setting asks: `"off"` runs none of a check, `"warning"` makes all of its
+ * findings warnings, and `"error"` keeps the severities the check gives.
+ */
+function runChecks(graph: ProjectGraph): Finding[] {
+	const checks = [
+		[componentNames, checkComponentNames],
+		[componentVariableOwners, checkComponentVariableOwners],
+		[queryVariableOwners, checkQueryVariableOwners],
+	] as const;
+	return checks
+		.flatMap(([id, check]) => {
+			const setting = graph.settings.checks[id];
+			if (setting === "off") return [];
+			const found = check(graph);
+			return setting === "warning"
+				? found.map((finding) => ({ ...finding, severity: "warning" as const }))
+				: found;
+		})
+		.sort(byPlace);
 }
 
 function byPlace(a: Finding, b: Finding): number {

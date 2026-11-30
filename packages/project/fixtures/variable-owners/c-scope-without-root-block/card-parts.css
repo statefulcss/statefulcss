@@ -1,0 +1,5 @@
+@scope ([data-component="card"]) to ([data-component]) {
+	[data-part="title"] {
+		margin: var(--c-card-gap);
+	}
+}

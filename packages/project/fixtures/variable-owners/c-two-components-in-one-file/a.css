@@ -1,0 +1,7 @@
+[data-component="card"] {
+	gap: var(--c-card-gap);
+}
+
+[data-component="panel"] {
+	gap: var(--c-card-gap);
+}

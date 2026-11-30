@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 
-import { Command, CommanderError, InvalidArgumentError } from "commander";
+import { Command, CommanderError, InvalidArgumentError, Option } from "commander";
 
-import { type CheckOptions, exitCodes, type Io, runCheck } from "./check.js";
+import { type CheckOptions, exitCodes, formats, type Io, runCheck } from "./check.js";
 
 type PackageJson = {
 	version?: unknown;
@@ -60,11 +60,16 @@ export function createProgram(
 	program
 		.command("check")
 		.description(
-			"Check what spans the project's files, which a linter that reads one file at a time can't: a component name used twice.",
+			"Check what spans the project's files, which a linter that reads one file at a time can't: a component name used twice, a component variable read by two components, a query variable written by two.",
 		)
 		.option(
 			"--project <folder>",
 			"The project's folder. Default: where the nearest config is, from the working directory.",
+		)
+		.addOption(
+			new Option("--format <name>", "stylish for people, or json for tools.")
+				.choices(formats)
+				.default("stylish"),
 		)
 		.option("--max-warnings <n>", "Fail when there are more warnings than this.", nonNegativeInteger)
 		.option("--quiet", "Print errors only. Warnings don't count toward --max-warnings.")

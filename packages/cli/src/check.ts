@@ -8,10 +8,16 @@ import { type Finding, type Location, openProject, type Project } from "@statefu
 
 export interface CheckOptions {
 	readonly project?: string;
+	/** `stylish` by default. */
+	readonly format?: Format;
 	readonly maxWarnings?: number;
 	readonly quiet?: boolean;
 	readonly verbose?: boolean;
 }
+
+/** How findings are printed: for people, or as JSON for tools. */
+export const formats = ["stylish", "json"] as const;
+export type Format = (typeof formats)[number];
 
 /** Where the command writes, and from where it runs. */
 export interface Io {
@@ -61,7 +67,11 @@ export async function runCheck(options: CheckOptions, io: Io): Promise<number> {
 	const shown = options.quiet ? all.filter((finding) => finding.severity === "error") : all;
 	const errors = shown.filter((finding) => finding.severity === "error").length;
 	const warnings = shown.length - errors;
-	io.out(stylish(project, shown, { errors, warnings, verbose: options.verbose === true }, io));
+	io.out(
+		options.format === "json"
+			? json(project, shown)
+			: stylish(project, shown, { errors, warnings, verbose: options.verbose === true }, io),
+	);
 
 	const tooManyWarnings = options.maxWarnings !== undefined && warnings > options.maxWarnings;
 	return errors > 0 || tooManyWarnings ? exitCodes.findings : exitCodes.clean;
@@ -111,7 +121,7 @@ export function stylish(project: Project, findings: readonly Finding[], counts: 
 	// A file read but holding syntax that wasn't: a style block with no parser, an `@include`, `#{$name}`.
 	const partly = graph.files.filter((file) => file.notRead === undefined && file.unknowns.length > 0);
 	const read = graph.files.length - unread.length;
-	let summary = `  ${plural(read, "file")} read, ${plural(graph.components.length, "component")}.`;
+	let summary = `  ${plural(read, "file")} read, ${plural(componentCount(graph), "component")}.`;
 	const gaps = [
 		unread.length > 0
 			? `${plural(unread.length, "file")} ${unread.length === 1 ? "wasn't" : "weren't"} read`
@@ -140,6 +150,78 @@ export function stylish(project: Project, findings: readonly Finding[], counts: 
 		}
 	}
 	return `${lines.join("\n")}\n`;
+}
+
+/** What `--format json` prints. Places are from the project's folder; `project` is that folder, absolute. */
+export interface CheckReport {
+	readonly version: 1;
+	readonly project: string;
+	readonly files: number;
+	readonly components: number;
+	readonly findings: readonly Finding[];
+	/** Files that weren't read at all, and why. */
+	readonly notRead: readonly { readonly file: string; readonly reason: string; readonly detail: string }[];
+	/** Syntax in a read file that wasn't read: a style block with no parser, an `@include`, `#{$name}`. */
+	readonly notFullyRead: readonly {
+		readonly at: Location;
+		readonly reason: string;
+		readonly detail: string;
+	}[];
+	/** Components with elements whose declarations aren't fully known. */
+	readonly notChecked: readonly {
+		readonly component: string;
+		readonly file: string;
+		readonly reason: string;
+	}[];
+}
+
+/** The run as JSON, for tools. It lists everything, as `--verbose` does for people. */
+export function json(project: Project, findings: readonly Finding[]): string {
+	const graph = project.graph;
+	const defined = new Set(graph.components.map((component) => component.name));
+	const report: CheckReport = {
+		version: 1,
+		project: project.folder,
+		files: graph.files.filter((file) => file.notRead === undefined).length,
+		components: componentCount(graph),
+		findings,
+		notRead: graph.files.flatMap((file) =>
+			file.notRead ? [{ file: file.path, reason: file.notRead.reason, detail: file.notRead.detail }] : [],
+		),
+		notFullyRead: graph.files.flatMap((file) =>
+			file.notRead
+				? []
+				: file.unknowns.map((unknown) => ({
+						at: unknown.at,
+						reason: unknown.reason,
+						detail: describeUnknown(unknown.reason, unknown.detail),
+					})),
+		),
+		notChecked: graph.files.flatMap((file) =>
+			file.components
+				// Only a component the project defines: a plain class under attribute roots is none.
+				.filter((component) => component.incomplete.length > 0 && defined.has(component.name))
+				.map((component) => ({
+					component: component.name,
+					file: file.path,
+					reason: `Holds syntax that wasn't read on ${component.incomplete
+						.map((element) =>
+							element.kind === "root"
+								? "the root"
+								: element.kind === "other"
+									? element.key
+									: `the ${element.kind} "${element.name}"`,
+						)
+						.join(", ")}.`,
+				})),
+		),
+	};
+	return `${JSON.stringify(report, null, 2)}\n`;
+}
+
+/** Every definition counts: two CSS Modules with a `.root` each are two components. */
+function componentCount(graph: Project["graph"]): number {
+	return graph.components.reduce((count, component) => count + component.definitions.length, 0);
 }
 
 async function isFolder(folder: string): Promise<boolean> {

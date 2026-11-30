@@ -153,3 +153,157 @@ describe("factsOf", () => {
 		]);
 	});
 });
+
+describe("factsOf, variables", () => {
+	const short = (at: Location) => `${at.line}:${at.column}`;
+
+	it("lists the --c-* a component reads, once for each declaration and element", async () => {
+		const text = [
+			'[data-component="card"] {',
+			"\t--s-gap: var(--c-card-gap, 1rem);",
+			"\tpadding: var(--c-card-padding) var(--c-card-padding);",
+			"}",
+			'[data-component="card"]:hover, [data-component="card"]:focus-within {',
+			"\tcolor: var(--c-card-accent);",
+			"}",
+			'[data-component="card"] [data-part="title"] { margin: var(--c-card-title-gap); }',
+		].join("\n");
+		const [card] = (await read("card.css", text)).components;
+		expect(card?.componentVariables.map((one) => [one.name, one.on, one.property, short(one.at)])).toEqual([
+			["--c-card-gap", { kind: "root" }, "--s-gap", "2:2"],
+			["--c-card-padding", { kind: "root" }, "padding", "3:2"],
+			["--c-card-accent", { kind: "root" }, "color", "6:2"],
+			["--c-card-title-gap", { kind: "part", name: "title" }, "margin", "8:47"],
+		]);
+	});
+
+	it("lists the --c-* a component writes for the components inside it", async () => {
+		const text = '[data-component="dialog"] {\n\t--c-button-padding-inline: 2rem;\n}\n';
+		const [dialog] = (await read("dialog.css", text)).components;
+		expect(dialog?.componentVariableWrites).toEqual([
+			{
+				name: "--c-button-padding-inline",
+				on: { kind: "root" },
+				value: "2rem",
+				at: { file: "dialog.css", line: 2, column: 2, endLine: 2, endColumn: 33 },
+			},
+		]);
+		expect(dialog?.componentVariables).toEqual([]);
+	});
+
+	it("lists the --q-* a component writes, each with every declaration of it", async () => {
+		const text = [
+			'[data-component="page-columns"] {',
+			"\t--_medium-outline: visible;",
+			"\t&[data-sidebar] { --_medium-outline: hidden; }",
+			"\t@container page-columns (inline-size >= 54rem) { --q-page-columns-outline: var(--_medium-outline); }",
+			"\t@container page-columns (inline-size >= 72rem) { --q-page-columns-outline: visible; }",
+			"}",
+		].join("\n");
+		const [columns] = (await read("page-columns.css", text)).components;
+		expect(columns?.queryVariables).toHaveLength(1);
+		expect(columns?.queryVariables[0]?.name).toBe("--q-page-columns-outline");
+		expect(columns?.queryVariables[0]?.on).toEqual({ kind: "root" });
+		expect(columns?.queryVariables[0]?.writes.map((write) => short(write.at))).toEqual(["4:51", "5:51"]);
+	});
+
+	it("lists the --q-* a global element writes apart from the components", async () => {
+		const facts = await read(
+			"page.css",
+			":root { --q-theme-dark: false; }\nhtml { --q-theme-dark: true; }\n",
+		);
+		expect(facts.components).toEqual([]);
+		expect(facts.globalQueryVariables.map((one) => [one.name, one.on, short(one.writes[0]!.at)])).toEqual([
+			["--q-theme-dark", { kind: "other", key: ":root" }, "1:9"],
+			["--q-theme-dark", { kind: "other", key: "html" }, "2:8"],
+		]);
+	});
+
+	it("lists the --q-* a component asks about with a style query", async () => {
+		const text = [
+			'[data-component="tabs"] {',
+			"\t@container style(--q-tabs-blocked: false) {",
+			'\t\t[data-part="tab"]:hover, [data-part="tab"]:focus-visible { opacity: 0.8; }',
+			"\t}",
+			"}",
+		].join("\n");
+		const [tabs] = (await read("tabs.css", text)).components;
+		expect(tabs?.styleQueries).toEqual([
+			{
+				name: "--q-tabs-blocked",
+				value: "false",
+				by: { kind: "part", name: "tab" },
+				at: { file: "tabs.css", line: 2, column: 13, endLine: 2, endColumn: 43 },
+			},
+		]);
+	});
+
+	it("leaves out what :global() selects and utility classes", async () => {
+		const text = [
+			'<style>[data-component="card"] :global(.prose) { --q-card-x: 1; color: var(--c-card-x); }</style>',
+		].join("\n");
+		const [card] = (await read("Card.astro", text)).components;
+		expect(card?.componentVariables ?? []).toEqual([]);
+		expect(card?.queryVariables ?? []).toEqual([]);
+	});
+
+	it("lists the elements that hold syntax core can't read", async () => {
+		const text = '[data-component="card"] {\n\t@include padded;\n\t[data-part="title"] { color: red; }\n}\n';
+		const [card] = (await read("card.scss", text)).components;
+		expect(card?.incomplete).toEqual([{ kind: "root" }]);
+	});
+
+	it("reads a name written whole before a preprocessor's fallback, and marks a built name's element", async () => {
+		const text = [
+			'[data-component="card"] {',
+			"\tgap: var(--c-card-gap, #{$gap});",
+			"\tpadding: var(--c-card-padding, $padding);",
+			'\t[data-part="title"] { margin: var(--c-card-#{$size}-gap); }',
+			"}",
+		].join("\n");
+		const facts = await read("card.scss", text);
+		const [card] = facts.components;
+		expect(card?.componentVariables.map((one) => [one.name, short(one.at)])).toEqual([
+			["--c-card-gap", "2:2"],
+			["--c-card-padding", "3:2"],
+		]);
+		expect(card?.incomplete).toEqual([{ kind: "part", name: "title" }]);
+		expect(facts.unknowns.map((unknown) => [unknown.reason, textAt(text, unknown.at)])).toEqual([
+			["interpolation", "margin: var(--c-card-#{$size}-gap)"],
+		]);
+	});
+
+	it("marks what an untagged class beside the root block reads and writes", async () => {
+		const text = [
+			'[data-component="card"], .card { gap: var(--c-card-gap); }',
+			".card { --q-card-open: true; padding: var(--c-card-padding); }",
+		].join("\n");
+		const [card] = (await read("card.css", text)).components;
+		expect(card?.componentVariables.map((one) => [one.name, one.untaggedClass])).toEqual([
+			["--c-card-gap", undefined],
+			["--c-card-padding", true],
+		]);
+		expect(card?.queryVariables[0]?.writes[0]?.untaggedClass).toBe(true);
+	});
+
+	it("places a declaration without its semicolon, and a statement at-rule without the brace after it", async () => {
+		const text = [
+			'[data-component="card"] {',
+			"\tgap: var(--c-card-gap, // a comment",
+			"\t\t1rem);",
+			"\tcolor: red ;",
+			'\t[data-part="title"] { @include padded;}',
+			"}",
+		].join("\n");
+		const facts = await read("card.scss", text);
+		const [gap] = facts.components[0]!.componentVariables;
+		expect([gap?.at.endLine, gap?.at.endColumn]).toEqual([3, 8]);
+		expect(textAt(text, facts.unknowns[0]!.at)).toBe("@include padded;");
+	});
+
+	it("keeps the variable facts JSON", async () => {
+		const text = '[data-component="card"] { --q-card-open: true; padding: var(--c-card-gap); }';
+		const facts = await read("card.css", text);
+		expect(JSON.parse(JSON.stringify(facts))).toEqual(facts);
+	});
+});

@@ -234,10 +234,12 @@ testRule(rename, {
 		{
 			description: "a fix in an at-rule's parameters, made once for the two blocks of a selector list",
 			code: `
+				.icon { } .glyph { }
 				@scope /* the icon */ (.icon) to ([data-component]) { p, a { color: red; } }
 			`,
-			warnings: [{ message: 'Expected "glyph"', line: 1, column: 24, endLine: 1, endColumn: 29 }],
+			warnings: [{ message: 'Expected "glyph"', line: 2, column: 24, endLine: 2, endColumn: 29 }],
 			fixed: `
+				.icon { } .glyph { }
 				@scope /* the icon */ (.glyph) to ([data-component]) { p, a { color: red; } }
 			`,
 		},

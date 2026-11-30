@@ -1,0 +1,3 @@
+[data-component="button"] {
+	gap: var(--c-button-gap);
+}

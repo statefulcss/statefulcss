@@ -1,0 +1,3 @@
+[data-component="button"] {
+	padding-inline: var(--c-button-padding-inline, 1rem);
+}

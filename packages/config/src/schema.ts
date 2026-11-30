@@ -23,6 +23,11 @@ function attributeName(defaultName: string, description: string) {
 		});
 }
 
+/** The CLI's checks, by id, each turned on as an error or a warning, or off. */
+export const checkIds = ["component-names", "component-variable-owners", "query-variable-owners"] as const;
+
+const checkSeverity = z.enum(["error", "warning", "off"]).default("error");
+
 /** The light and dark switch. No setting can use it, or one selector would be the switch and something else. */
 const colorSchemeAttribute = "data-color-scheme";
 
@@ -112,6 +117,20 @@ export const configSchema = z
 					"Globs for files the project leaves out, from the config's folder. node_modules and folders whose name starts with a dot are always left out.",
 				expected: "a list of globs",
 				examples: [["**/dist/**", "src/legacy/**"]],
+			}),
+		checks: z
+			.strictObject(
+				Object.fromEntries(checkIds.map((id) => [id, checkSeverity])) as Record<
+					(typeof checkIds)[number],
+					typeof checkSeverity
+				>,
+			)
+			// The whole default, so editors show it; a config that names some checks gets the rest filled in.
+			.prefault(() => Object.fromEntries(checkIds.map((id) => [id, "error" as const])))
+			.meta({
+				description: `How the CLI reports each of its checks across files. "error", the default, keeps the check's own errors and warnings; "warning" makes them all warnings; "off" turns the check off.`,
+				expected: 'an object of check ids, each "error", "warning" or "off"',
+				examples: [{ "component-names": "warning" }],
 			}),
 		blockingStates: z
 			.array(stateEntry(selectorProblem, stateSelectorPattern))
@@ -225,7 +244,7 @@ export function toSettings(config: z.output<typeof configSchema>): Settings {
 	// eslint-disable-next-line @typescript-eslint/no-unused-vars -- $schema is for editors, not a setting
 	const { $schema, ...settings } = config;
 	for (const value of Object.values(settings)) {
-		if (Array.isArray(value)) Object.freeze(value);
+		if (typeof value === "object") Object.freeze(value);
 	}
 	return Object.freeze(settings);
 }

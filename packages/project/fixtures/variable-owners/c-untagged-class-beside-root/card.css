@@ -1,0 +1,6 @@
+[data-component="card"] {
+	display: grid;
+}
+.card {
+	gap: var(--c-button-gap);
+}

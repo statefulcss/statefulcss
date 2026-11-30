@@ -40,6 +40,50 @@ exports[`jsonSchema > matches the snapshot 1`] = `
       },
       "type": "array",
     },
+    "checks": {
+      "additionalProperties": false,
+      "default": {
+        "component-names": "error",
+        "component-variable-owners": "error",
+        "query-variable-owners": "error",
+      },
+      "description": "How the CLI reports each of its checks across files. "error", the default, keeps the check's own errors and warnings; "warning" makes them all warnings; "off" turns the check off.",
+      "examples": [
+        {
+          "component-names": "warning",
+        },
+      ],
+      "properties": {
+        "component-names": {
+          "default": "error",
+          "enum": [
+            "error",
+            "warning",
+            "off",
+          ],
+          "type": "string",
+        },
+        "component-variable-owners": {
+          "default": "error",
+          "enum": [
+            "error",
+            "warning",
+            "off",
+          ],
+          "type": "string",
+        },
+        "query-variable-owners": {
+          "default": "error",
+          "enum": [
+            "error",
+            "warning",
+            "off",
+          ],
+          "type": "string",
+        },
+      },
+      "type": "object",
+    },
     "componentAttribute": {
       "default": "data-component",
       "description": "The attribute every component's root carries, such as data-component in [data-component="button"]. A component's @scope stops at it.",

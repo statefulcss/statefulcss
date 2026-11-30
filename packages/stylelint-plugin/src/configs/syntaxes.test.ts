@@ -523,4 +523,226 @@ describe("recommended in Astro and Svelte components", () => {
 			[path.join("src", "global.astro")]: [],
 		});
 	});
+
+	it("reads a file's scoped and global CSS: one component lives in one of them", async () => {
+		const split = `
+			<template><div class="tabs" data-component></div></template>
+			<style>
+			.tabs {
+				--p-list-gap: 0;
+				&[data-size="large"] { --p-list-gap: 1rem; }
+			}
+			</style>
+			<style scoped>
+			@scope (.tabs) to ([data-component]) {
+				[data-part="list"] { gap: var(--p-list-gap); }
+			}
+			</style>
+		`;
+		// The scoped block names the root only for its pseudo-element: still the component, in the other kind of CSS.
+		const pseudo = `
+			<template><div class="tabs" data-component></div></template>
+			<style>
+			.tabs {
+				--p-list-gap: 0;
+				--_ink: navy;
+				&[data-size="large"] { --p-list-gap: 1rem; }
+			}
+			</style>
+			<style scoped>
+			.tabs::before { content: ""; }
+			@scope (.tabs) to ([data-component]) {
+				[data-part="list"] { gap: var(--p-list-gap); --_ink: inherit; color: var(--_ink); }
+			}
+			</style>
+		`;
+		// The scoped block styles the root's pseudo-element, with no scope.
+		const readOnRoot = `
+			<template><div class="tabs" data-component></div></template>
+			<style>
+			.tabs {
+				--p-after-opacity: 0;
+				&[data-mode="alt"] { --p-after-opacity: 1; }
+			}
+			</style>
+			<style scoped>
+			.tabs { &::after { content: ""; opacity: var(--p-after-opacity); } }
+			</style>
+		`;
+		// A root block for another component, tagged with this one's name, doesn't hold this one's root.
+		const otherRoot = `
+			<template><div class="tabs" data-component></div></template>
+			<style>
+			/** @component tabs */
+			.toolbar { color: red; }
+			</style>
+			<style scoped>
+			/** @component panel */
+			@scope (.tabs) to ([data-component]) {
+				[data-part="list"] { gap: 0; }
+			}
+			</style>
+		`;
+		// Two scoped blocks are one kind of CSS: the root block in one, the scope in the other.
+		const twoScoped = `
+			<template><div class="tabs" data-component></div></template>
+			<style scoped>
+			.tabs {
+				--p-list-gap: 0;
+				&[data-size="large"] { --p-list-gap: 1rem; }
+			}
+			</style>
+			<style scoped>
+			@scope (.tabs) to ([data-component]) {
+				[data-part="list"] { gap: var(--p-list-gap); }
+			}
+			</style>
+		`;
+		// A CSS Module's class is its own: the plain block's .tabs is another root.
+		const module = `
+			<template><div class="tabs" data-component></div></template>
+			<style module>
+			.tabs { color: red; }
+			</style>
+			<style>
+			.tabs { display: grid; }
+			@scope (.tabs) to ([data-component]) {
+				[data-part="list"] { gap: 0; }
+			}
+			</style>
+		`;
+		// An Astro file: the scope moved to the global block to write its limit without :global().
+		const astro = `
+			<div class="tabs" data-component></div>
+			<style>
+			.tabs { display: grid; }
+			</style>
+			<style is:global>
+			@scope (.tabs) to ([data-component]) {
+				[data-part="list"] { gap: 0; }
+			}
+			</style>
+		`;
+		const alone = (style: string, limit: string) => `
+			<div class="tabs" data-component></div>
+			${style}
+			@scope (.tabs) to (${limit}) {
+				[data-part="list"] { gap: 0; }
+			}
+			</style>
+		`;
+		expect(
+			await lintFiles(
+				project(),
+				{
+					"src/split.vue": split,
+					"src/alone.vue": `<template><div></div></template>\n${alone("<style scoped>", "[data-component]")}`,
+					"src/alone.astro": alone("<style>", ":global([data-component])"),
+					"src/alone.svelte": alone("<style>", "[data-component]"),
+					"src/pseudo.vue": pseudo,
+					"src/read-on-root.vue": readOnRoot,
+					"src/other-root.vue": otherRoot,
+					"src/two-scoped.vue": twoScoped,
+					"src/module.vue": module,
+					"src/split.astro": astro,
+				},
+				components,
+			),
+		).toEqual({
+			[path.join("src", "split.vue")]: [
+				"4: statefulcss/no-undeclared-state-variables",
+				"10: statefulcss/no-undeclared-state-variables",
+				"9: statefulcss/parts-in-scope",
+			],
+			[path.join("src", "alone.vue")]: ["5: statefulcss/parts-in-scope"],
+			[path.join("src", "alone.astro")]: ["3: statefulcss/parts-in-scope"],
+			[path.join("src", "alone.svelte")]: ["3: statefulcss/parts-in-scope"],
+			[path.join("src", "pseudo.vue")]: [
+				"4: statefulcss/no-undeclared-state-variables",
+				"12: statefulcss/no-undeclared-state-variables",
+				"12: statefulcss/no-undeclared-state-variables",
+				"10: statefulcss/parts-in-scope",
+			],
+			[path.join("src", "read-on-root.vue")]: [
+				"4: statefulcss/no-undeclared-state-variables",
+				"9: statefulcss/no-undeclared-state-variables",
+				"9: statefulcss/parts-in-scope",
+			],
+			[path.join("src", "two-scoped.vue")]: [],
+			[path.join("src", "module.vue")]: [],
+			[path.join("src", "split.astro")]: ["6: statefulcss/parts-in-scope"],
+			[path.join("src", "other-root.vue")]: ["8: statefulcss/parts-in-scope"],
+		});
+	});
+
+	it("names where the component's other kind of CSS starts", async () => {
+		const file = path.join(project(), "src", "named.vue");
+		const code = `
+			<template><div class="tabs" data-component></div></template>
+			<style scoped>
+			@scope (.tabs) to ([data-component]) { [data-part="list"] { gap: 0; } }
+			</style>
+			<style>
+			.tabs { display: grid; }
+			</style>
+		`;
+		writeFileSync(file, `${dedent(code)}\n`);
+		const { results } = await stylelint.lint({
+			files: [file],
+			config: components,
+			cwd: project(),
+			configBasedir: project(),
+		});
+		const split = results[0]?.warnings.filter((warning) => warning.rule === "statefulcss/parts-in-scope");
+		expect(split?.map(({ text, line, column }) => ({ text, line, column }))).toEqual([
+			{
+				text: `The "tabs" component is styled in both the scoped and the global CSS of this file, first at line 3. Keep it in one. (statefulcss/parts-in-scope)`,
+				line: 6,
+				column: 1,
+			},
+		]);
+	});
+
+	it("names the line of the root in a selector list, and reads two scoped blocks as one", async () => {
+		const files = {
+			"list.vue": `
+				<template><div class="tabs" data-component></div></template>
+				<style scoped>
+				.card,
+				.tabs { display: grid; }
+				</style>
+				<style>
+				.tabs { display: grid; }
+				</style>
+			`,
+			"two-scoped-typo.vue": `
+				<template><div class="tabs" data-component></div></template>
+				<style scoped>
+				.tabs { display: grid; }
+				</style>
+				<style scoped>
+				@scope (.tabs) to ([data-component]) { [data-part="list"] { gap: var(--p-list-gpa); } }
+				</style>
+			`,
+		};
+		const paths = Object.entries(files).map(([name, code]) => {
+			const file = path.join(project(), "src", name);
+			writeFileSync(file, `${dedent(code)}\n`);
+			return file;
+		});
+		const { results } = await stylelint.lint({
+			files: paths,
+			config: components,
+			cwd: project(),
+			configBasedir: project(),
+		});
+		const said = results.map((result) =>
+			result.warnings.map(({ rule, line, column }) => ({ rule, line, column })),
+		);
+		expect(said).toEqual([
+			[{ rule: "statefulcss/parts-in-scope", line: 7, column: 1 }],
+			[{ rule: "statefulcss/no-undeclared-state-variables", line: 6, column: 66 }],
+		]);
+		expect(results[0]?.warnings[0]?.text).toContain("first at line 4.");
+	});
 });

@@ -1,0 +1,1 @@
+{ "checks": { "component-names": "off", "component-variable-owners": "warning" } }

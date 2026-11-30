@@ -18,7 +18,7 @@ const model = analyze(root, defaults);
 `analyze(root, settings)` takes a PostCSS root, or the document a `.vue` file parses to, and the project's settings from `@statefulcss/config`. It returns the model.
 
 - **It describes; it doesn't judge.** The model says "this read reaches the Button's own `--s-display`". Whether that's allowed is a rule's question.
-- **It reads one file.** What takes several files, such as a part variable declared in another file, is left to the tool that has them all.
+- **It reads one file.** What takes several files is left to the tool that has them all.
 - **It never parses, reads a file or changes the tree.** It works on the tree Stylelint or another tool already parsed, in plain CSS, SCSS, or a Vue file's `<style>` blocks.
 - **It never throws on input.** Syntax it can't read is listed in `model.unknowns`.
 

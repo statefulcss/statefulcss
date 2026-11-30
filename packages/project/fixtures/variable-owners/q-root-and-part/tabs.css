@@ -1,0 +1,9 @@
+[data-component="tabs"] {
+	--q-tabs-blocked: false;
+}
+
+@scope ([data-component="tabs"]) to ([data-component]) {
+	[data-part="list"] {
+		--q-tabs-blocked: true;
+	}
+}

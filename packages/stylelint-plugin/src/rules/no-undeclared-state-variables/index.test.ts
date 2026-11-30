@@ -196,28 +196,6 @@ testRule(noUndeclaredStateVariables, {
 			code: `@layer utilities { .stack { color: var(--s-color); } }`,
 		},
 		// Across files.
-		{
-			description: "parts styled from another file read part variables this file can't see",
-			code: `
-				@scope ([data-component="tabs"]) to ([data-component]) {
-					[data-part="list"] { display: flex; gap: var(--p-list-gap); }
-				}
-			`,
-		},
-		{
-			description: "a root block whose parts are styled in another file",
-			code: `.tabs { --p-list-gap: var(--t-space-2); &[data-size="large"] { --p-list-gap: var(--t-space-4); } }`,
-		},
-		{
-			description: "with the root block in another file, a private named for a part may come from it",
-			code: `
-				@scope ([data-component="card"]) to ([data-component]) {
-					[data-part="icon"] { color: var(--_icon-color); }
-					[data-part="icon"]::after { color: var(--_icon-after-color); background: var(--_icon-color); }
-					[data-part="icon"] svg { fill: var(--_icon-fill); }
-				}
-			`,
-		},
 		// Core's four whole components, as the parts page and the methodology write them.
 		{
 			description: "the Card and Tabs of the parts page",
@@ -259,6 +237,100 @@ testRule(noUndeclaredStateVariables, {
 		},
 	],
 	reject: [
+		{
+			description: "a scope with no root block in the file reads a part variable nothing declares",
+			code: `
+				@scope ([data-component="tabs"]) to ([data-component]) {
+					[data-part="list"] { display: flex; gap: var(--p-list-gap); }
+				}
+			`,
+			warnings: [
+				{
+					message: `Unexpected "--p-list-gap" read on part "list" but never declared on "[data-component="tabs"]", so it would come from an outer component. Declare it on "[data-component="tabs"]" and write it in its variants or states.`,
+					line: 2,
+					column: 43,
+				},
+			],
+		},
+		{
+			description: "a part variable on a root block whose file styles no part",
+			code: `.tabs { --p-list-gap: var(--t-space-2); &[data-size="large"] { --p-list-gap: var(--t-space-4); } }`,
+			warnings: [
+				{
+					message: `Unexpected "--p-list-gap" on ".tabs" that no part reads. If a part was renamed, rename the variable to match.`,
+					line: 1,
+					column: 9,
+					severity: "warning",
+				},
+			],
+		},
+		{
+			description: "with no root block in the file, a private named for a part is checked like any other",
+			code: `
+				@scope ([data-component="card"]) to ([data-component]) {
+					[data-part="icon"] { color: var(--_icon-color); }
+					[data-part="icon"]::after { color: var(--_icon-after-color); background: var(--_icon-color); }
+					[data-part="icon"] svg { fill: var(--_icon-fill); }
+				}
+			`,
+			warnings: [
+				{
+					message: `Unexpected "--_icon-color" read on part "icon" but never declared there. Declare its default in the block of part "icon".`,
+					line: 2,
+					column: 30,
+				},
+				{
+					message: `Unexpected "--_icon-after-color" read on "::after" of part "icon" but never declared there. Declare its default in the block of "::after" of part "icon".`,
+					line: 3,
+					column: 37,
+				},
+				{
+					message: `Unexpected "--_icon-color" read on "::after" of part "icon" but never declared there. Declare its default in the block of "::after" of part "icon".`,
+					line: 3,
+					column: 75,
+				},
+				{
+					message: `Unexpected "--_icon-fill" read on "[data-component="card"] [data-part="icon"] svg" but never declared there. Declare its default in the block of "[data-component="card"] [data-part="icon"] svg".`,
+					line: 4,
+					column: 33,
+				},
+			],
+		},
+		{
+			description: "with no root block in the file, a part forwarding a private with inherit",
+			code: `
+				@scope ([data-component="card"]) to ([data-component]) {
+					[data-part="icon"] { --_icon-color: inherit; &::after { color: var(--_icon-color); } }
+				}
+			`,
+			warnings: [
+				{
+					message: `Unexpected "--_icon-color" taken with "inherit" on part "icon" but never declared on "[data-component="card"]", so it would come from an outer component. Declare it on "[data-component="card"]", or give part "icon" its own value.`,
+					line: 2,
+					column: 38,
+				},
+				{
+					message: `Unexpected "--_icon-color" read on "::after" of part "icon" but never declared there. Declare its default in the block of "::after" of part "icon".`,
+					line: 2,
+					column: 65,
+				},
+			],
+		},
+		{
+			description: "with no root block in the file, the root's part variable for a part's pseudo-element",
+			code: `
+				@scope ([data-component="tabs"]) to ([data-component]) {
+					[data-part="tab"]::after { color: var(--p-tab-after-color); }
+				}
+			`,
+			warnings: [
+				{
+					message: `Unexpected "--p-tab-after-color" read on "::after" of part "tab" but never declared on "[data-component="tabs"]", so it would come from an outer component. Declare it on "[data-component="tabs"]" and write it in its variants or states.`,
+					line: 2,
+					column: 36,
+				},
+			],
+		},
 		// The README's Reported cases.
 		{
 			description: "a part reads its component's own state variable",
@@ -558,7 +630,7 @@ testRule(noUndeclaredStateVariables, {
 			],
 		},
 		{
-			description: "with the root block in another file, a private not named for the part, and a class scope",
+			description: "with no root block in the file, a private not named for the part, and a class scope",
 			code: `
 				@scope ([data-component="card"]) to ([data-component]) {
 					[data-part="icon"] { color: var(--_unrelated); }
@@ -739,6 +811,17 @@ testRule(noUndeclaredStateVariables, {
 			`,
 		},
 		{
+			description:
+				"a top-level @include may write the root block, beside a rule from the root to its pseudo-element",
+			code: `
+				@include tabs-root;
+				.tabs::before { content: ""; }
+				@scope (.tabs) to ([data-component]) {
+					[data-part="list"] { gap: var(--p-list-gap); --_ink: inherit; color: var(--_ink); }
+				}
+			`,
+		},
+		{
 			description: "an @include on a part may declare its own state variable",
 			code: `
 				.card { --s-color: red; color: var(--s-color); }
@@ -847,15 +930,6 @@ testRule(noUndeclaredStateVariables, {
 			code: `
 				.card { @include palette; }
 				@scope (.card) to ([data-component]) {
-					[data-part="tab"]::after { color: var(--p-tab-after-color); }
-				}
-			`,
-		},
-		{
-			description:
-				"with the root block in another file, the root's part variable for a part's pseudo-element",
-			code: `
-				@scope ([data-component="tabs"]) to ([data-component]) {
 					[data-part="tab"]::after { color: var(--p-tab-after-color); }
 				}
 			`,
@@ -989,14 +1063,6 @@ testRule(noUndeclaredStateVariables, {
 			`,
 		},
 		{
-			description: "with the root block in another file, a part forwarding a private with inherit",
-			code: `
-				@scope ([data-component="card"]) to ([data-component]) {
-					[data-part="icon"] { --_icon-color: inherit; &::after { color: var(--_icon-color); } }
-				}
-			`,
-		},
-		{
 			description: "an @include on the root that may declare the private a part's pseudo-element reads",
 			code: `
 				.card { @include palette; }
@@ -1092,8 +1158,7 @@ testRule(noUndeclaredStateVariables, {
 			],
 		},
 		{
-			description:
-				"with the root block in another file, a part still declares its pseudo-element's part variable",
+			description: "with no root block in the file, a part still declares its pseudo-element's part variable",
 			code: `
 				@scope ([data-component="tabs"]) to ([data-component]) {
 					[data-part="tab"]::after { color: var(--p-after-color); }
@@ -1348,7 +1413,7 @@ testRule(noUndeclaredStateVariables, {
 			],
 		},
 		{
-			description: "with the root block in another file, a part's own value read by its pseudo-element",
+			description: "with no root block in the file, a part's own value read by its pseudo-element",
 			code: `
 				@scope ([data-component="card"]) to ([data-component]) {
 					[data-part="icon"] { --_icon-color: blue; &::after { color: var(--_icon-color); } }

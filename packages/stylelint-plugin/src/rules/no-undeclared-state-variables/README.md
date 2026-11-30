@@ -10,7 +10,7 @@ Severity: error, and a warning for a state variable nothing reads or a variable 
 - The exceptions:
   - a part reads, without declaring them, the `--p-{part}-*` and `--_{part}-*` its owner declares for it. A component root owns its parts, its slots and its own pseudo-elements; a part owns its pseudo-elements. A part's pseudo-element may read the private named for its part;
   - a part takes a shared private its component declares with `inherit` (`--_accent: inherit;`). Never a state variable or a part variable. A private taken with `inherit` that no owner in the component declares is an error: its value would come from an outer component.
-- **The owner is chosen from the reader and the name, before anything else.** A `--p-{part}-*` read on a part, or on its pseudo-elements and the content under it, is the root's. A `--p-after-*` read on a part's `::after` is that part's, and the root feeds that pseudo-element with `--p-{part}-after-*`. The declaration, the unknown syntax and the across-files skip are checked on that one owner, not on any element above the reader.
+- **The owner is chosen from the reader and the name, before anything else.** A `--p-{part}-*` read on a part, or on its pseudo-elements and the content under it, is the root's. A `--p-after-*` read on a part's `::after` is that part's, and the root feeds that pseudo-element with `--p-{part}-after-*`. The declaration and the unknown syntax are checked on that one owner, not on any element above the reader.
 - The other side:
   - reading a `--p-*` its owner doesn't declare is an error: the browser would take it from an outer component that has a part of the same name. A part's own declaration doesn't count: the message says the value comes from it, and asks the owner to declare it or the part to use a plain value;
   - a part never reads its component's own state variables;
@@ -19,7 +19,7 @@ Severity: error, and a warning for a state variable nothing reads or a variable 
 - **A state variable nothing reads (warning).** A `--s-*` declared on an element that no property there reads, directly or through another variable's value (`--s-color: contrast-color(var(--s-background-color))`, or a part variable a part reads). It does nothing, often after a property was removed or renamed. An unknown on the element, or a value core can't read there, may read it, so it isn't reported. A variable with no default, or taken with `inherit`, is already an error above, so it gets no warning too. A read on another element that reaches it is that element's error, so it counts as read here.
 - **Renaming a part (warning).** A `--p-{part}-*` on a component root, or a `--_{part}-*` named for one of its parts, that no part reads. What counts as reading it: any part or slot, a pseudo-element of either, or content under a part, reading it or taking it with `inherit`. A part reading a part variable named for another part is `part-variables`' error, not a renamed part. An `inherit` passes a value through, so only the element that supplies the value counts as read: when a part declares its own value and its `::after` takes it with `inherit`, the root's is unread. A private also counts when the root reads it into a part variable that a part reads (`--p-icon-color: var(--_icon-color)`). A root read that reaches no part doesn't count, and neither does a plain element in the scope that belongs to no part. A slot placed through a framework's escape from the root block (`& > :global([data-slot="action"])`, `:slotted()`) counts as reading what it reads there; the same read inside the scope doesn't, since the scope's limit leaves the slotted component out. It isn't fixed: the right rename can't be guessed.
 - **Syntax core can't read.** An `@include` or another unknown excuses a missing declaration only on the owner that would declare it: the element itself for a state variable or a private, the owner chosen above for a part variable or a private named for the reader. An unknown inside a part excuses nothing about its owner's part variables. An unknown under a variant, state or query excuses only a change there: it may keep a part variable from being called unchanging, but it doesn't supply a default, which must be in the element's own block. An unknown anywhere in the component turns the rename warning off.
-- **Across files.** In a file that scopes a component by its attribute (`@scope ([data-component="tabs"])`) with no root block for it, what the root declares is skipped. What a part declares for its own pseudo-elements is still checked. A class scope with no root block is checked. For a root block whose file has no scope for its component, "no part reads it" is skipped, except for the root's own pseudo-elements styled in that file.
+- **One file holds the whole component.** A component's parts are styled only in the file that holds its root block, so every check reads the root and its parts together. A scope with no root block in its file is checked like any other, and `parts-in-scope` reports it. A root block whose file styles no part gets the rename warning for each part variable. A file's blocks of one kind of CSS are read together, so a Vue file's two `<style scoped>` blocks are checked as one. A component split between a file's scoped and global CSS is checked as written, and `parts-in-scope` reports the split. One case is skipped, because the root block or the parts may be where the rule can't see them: a file with syntax the rule can't read outside any block (a top-level `@include`).
 - **One finding for each written read and reason.** A selector list whose branches share a reason (`.card, .button { color: var(--s-missing); }`) gets one finding that names every element it holds for. Two reasons at one read stay two findings.
 - Foreign elements (`:deep()`, `:global()`) and utilities are skipped, and so is a variable written in a block core can't classify.
 
@@ -169,6 +169,10 @@ Reported:
 Fixed: the title declares it.
 
 ```css
+.card {
+	display: grid;
+}
+
 @scope (.card) to ([data-component]) {
 	[data-part="title"] {
 		font-weight: 600;
@@ -370,10 +374,10 @@ Fixed: the Button's writes are renamed for the glyph.
 - A part feeding its own pseudo-element: `[data-part="tab"] { --p-after-block-size: 0; &[aria-selected="true"] { --p-after-block-size: 2px; } &::after { block-size: var(--p-after-block-size); } }`.
 - A part taking a shared private with `inherit`, when its component declares it: `.card { --_accent: red; }` with `[data-part="badge"] { --_accent: inherit; color: var(--_accent); }` in its scope.
 - A part's pseudo-element reading the root's private while its part has an `@include`, which may declare that private for it: `[data-part="tab"] { @include palette; &::after { color: var(--_after-color); } }`.
-- A part forwarding its root's private to its pseudo-element with `inherit`, which is the same as not declaring it: `.card { --_icon-color: red; }` with `[data-part="icon"] { --_icon-color: inherit; &::after { color: var(--_icon-color); } }` in its scope. A value of the part's own there (`--_icon-color: blue`) is reported, even when the root is in another file or has an `@include`.
+- A part forwarding its root's private to its pseudo-element with `inherit`, which is the same as not declaring it: `.card { --_icon-color: red; }` with `[data-part="icon"] { --_icon-color: inherit; &::after { color: var(--_icon-color); } }` in its scope. A value of the part's own there (`--_icon-color: blue`) is reported, even when the root has an `@include`.
 - A part taking a private named for another part: `[data-part="badge"] { --_accent-ink: inherit; color: var(--_accent-ink); }` beside an `accent` part.
 - A part variable the root declares, which a state's `@include` may change: `.card { --p-title-color: red; &:hover { @include paint; } }`.
-- Parts styled from another file, reading the part variables that file's root block declares: `@scope ([data-component="tabs"]) to ([data-component]) { [data-part="list"] { gap: var(--p-list-gap); } }`.
+- A Vue file whose first `<style scoped>` holds the root block and whose second holds the scope, with parts reading the part variables the root declares.
 - Tokens and component variables, which come from outside: `color: var(--c-card-color, var(--t-color-text))`.
 
 ## Options

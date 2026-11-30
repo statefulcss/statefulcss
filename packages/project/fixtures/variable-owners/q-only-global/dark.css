@@ -1,0 +1,3 @@
+html[data-theme="dark"] {
+	--q-theme-dark: true;
+}

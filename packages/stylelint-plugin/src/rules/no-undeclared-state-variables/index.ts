@@ -2,10 +2,11 @@
 // on that element, except what its owner declares for it; and a part variable is declared by the part's owner, only
 // when the owner's variants, states or queries write it.
 import type { Settings } from "@statefulcss/config";
-import type { Block, Declaration, Element, Id, Model, Read, Variable } from "@statefulcss/core";
+import type { Block, Component, Declaration, Element, Id, Model, Read, Variable } from "@statefulcss/core";
 
 import { listOf, nameOf } from "../names.js";
 import { ownershipOf, type Ownership } from "../ownership.js";
+import { unknownOutsideBlocks } from "../root-block.js";
 import { defineRule, type Finding } from "../rule.js";
 
 const messages = {
@@ -58,6 +59,7 @@ export default defineRule<Record<never, never>, Key>({
 			report,
 			ownership: ownershipOf(model),
 			unknowns: unknownsByElement(model),
+			unknownOutsideBlocks: unknownOutsideBlocks(model),
 		};
 		for (const read of model.reads) checkRead(context, read);
 		for (const variable of model.variables) checkVariable(context, variable);
@@ -78,6 +80,8 @@ interface Context {
 	readonly ownership: Ownership;
 	/** Where each element's unknowns sit: whether one may write a default, and whether it has any. */
 	readonly unknowns: ReadonlyMap<Id, Unknowns>;
+	/** The file holds syntax core can't read outside any block, which may write a root block or a scope. */
+	readonly unknownOutsideBlocks: boolean;
 }
 
 interface Unknowns {
@@ -113,11 +117,11 @@ function checkRead(context: Context, read: Read): void {
 
 	// The one element that may declare it for the reader, chosen from the reader and the name.
 	const owner = ownership.owner(read.element, read.name, read.role);
-	// That owner may declare it in an unknown, or in another file when it's a root whose block is elsewhere.
+	// That owner may declare it in an unknown, or in a root block the model doesn't show here.
+	const component = ownership.component(reader);
 	const ownerMayDeclare =
 		owner !== undefined &&
-		(mayDeclare(context, owner) ||
-			(owner === ownership.component(reader)?.root && rootIsElsewhere(model, read)));
+		(mayDeclare(context, owner) || (owner === component?.root && rootUnseen(context, component)));
 
 	if (read.role === "part") {
 		// A root's own part variables, a global element's, and content's that names no part of its own: which
@@ -288,9 +292,7 @@ function checkInherited(context: Context, variable: Variable, write: Declaration
 	const owners = ownership.owners(variable.element);
 	if (!element || root === undefined || owners.length === 0) return;
 	if (owners.some((owner) => ownership.variable(owner, variable.name) || mayDeclare(context, owner))) return;
-	const block = model.blocks[write.block];
-	const scope = block?.scope === undefined ? undefined : model.scopes[block.scope];
-	if (scope?.rootKind === "attribute" && component?.hasRootBlock === false) return;
+	if (component && rootUnseen(context, component)) return;
 	const owner = ownership.owner(variable.element, variable.name, "private") ?? root;
 	report(write, variable.name, {
 		message: "inheritUndeclared",
@@ -383,31 +385,31 @@ function componentHasUnknown(context: Context, element: Element): boolean {
 }
 
 /**
- * A read in a scope that names its component by attribute, in a file with no root block for it: the root block is in
- * another file, so what the root declares can't be checked here.
+ * Whether the component's root block may be in the file but not where the model shows it: in syntax core can't read
+ * outside any block. What the root declares can't be checked here. A root block in another file is no excuse: parts are styled only in the
+ * file that holds it, and `parts-in-scope` reports a scope without it.
  */
-function rootIsElsewhere(model: Model, read: Read): boolean {
-	const block = model.blocks[read.block];
-	const scope = block?.scope === undefined ? undefined : model.scopes[block.scope];
-	const component = scope?.component === undefined ? undefined : model.components[scope.component];
-	return scope?.rootKind === "attribute" && component?.hasRootBlock === false;
+function rootUnseen(context: Context, component: Component): boolean {
+	return !component.hasRootBlock && context.unknownOutsideBlocks;
 }
 
 /**
- * Whether the elements a variable is for are styled in this file: when it holds a scope for the component, or when
- * the variable is named only for the root's own pseudo-elements, which the root block styles. Otherwise its parts may
- * be styled in another file.
+ * Whether the elements a variable is for are styled where the model shows them. Parts are styled only in the file
+ * that holds the root block, so they are, unless syntax core can't read outside any block may. A variable named only for the root's own pseudo-elements is always in view: the root block
+ * styles them.
  */
 function partsInView(context: Context, element: Element, variable: Variable): boolean {
 	const { model, ownership } = context;
-	if ((ownership.component(element)?.scopes.length ?? 0) > 0) return true;
-	return (
+	const component = ownership.component(element);
+	if (!component || component.scopes.length > 0) return true;
+	const forOwnPseudoElements =
 		variable.namedFor.length > 0 &&
 		variable.namedFor.every((id) => {
 			const named = model.elements[id];
 			return named?.kind === "pseudo-element" && named.host === variable.element;
-		})
-	);
+		});
+	if (forOwnPseudoElements) return true;
+	return !context.unknownOutsideBlocks;
 }
 
 /** Where a change is written: the block's conditions, else its queries. */

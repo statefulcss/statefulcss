@@ -1,5 +1,8 @@
-import { Command } from "commander";
 import { readFileSync } from "node:fs";
+
+import { Command, CommanderError, InvalidArgumentError } from "commander";
+
+import { type CheckOptions, exitCodes, type Io, runCheck } from "./check.js";
 
 type PackageJson = {
 	version?: unknown;
@@ -16,7 +19,23 @@ export function readPackageVersion(): string {
 	return packageJson.version;
 }
 
-export function createProgram(version = readPackageVersion()): Command {
+/** The process's own streams and folder. */
+export function processIo(): Io {
+	return {
+		cwd: process.cwd(),
+		out: (text) => process.stdout.write(text),
+		error: (text) => process.stderr.write(text),
+		// Off when the output isn't a terminal, or NO_COLOR is set.
+		color: process.stdout.hasColors?.() ?? false,
+	};
+}
+
+/** The program. A command's exit code is kept in `result.code`, so tests can run it without exiting. */
+export function createProgram(
+	version = readPackageVersion(),
+	io: Io = processIo(),
+	result: { code: number } = { code: 0 },
+): Command {
 	const program = new Command();
 
 	program
@@ -24,7 +43,50 @@ export function createProgram(version = readPackageVersion()): Command {
 		.description("Command line tools for Stateful CSS")
 		.version(version, "-v, --version", "Print the current version.")
 		.helpOption("-h, --help", "Print command help.")
-		.showHelpAfterError();
+		.showHelpAfterError()
+		.exitOverride()
+		.configureOutput({ writeOut: io.out, writeErr: io.error });
+
+	program
+		.command("check")
+		.description(
+			"Check what spans the project's files, which a linter that reads one file at a time can't: a component name used twice.",
+		)
+		.option(
+			"--project <folder>",
+			"The project's folder. Default: where the nearest config is, from the working directory.",
+		)
+		.option("--max-warnings <n>", "Fail when there are more warnings than this.", nonNegativeInteger)
+		.option("--quiet", "Print errors only. Warnings don't count toward --max-warnings.")
+		.option("--verbose", "Also list the files that weren't read, and why.")
+		.action(async (options: CheckOptions) => {
+			result.code = await runCheck(options, io);
+		});
 
 	return program;
+}
+
+function nonNegativeInteger(value: string): number {
+	if (!/^\d+$/.test(value)) throw new InvalidArgumentError("Give a whole number, 0 or more.");
+	return Number(value);
+}
+
+/** Runs the program on arguments and gives its exit code: 2 for a bad option, as for any failed run. */
+export async function run(argv: readonly string[], io: Io = processIo(), version?: string): Promise<number> {
+	const result = { code: 0 };
+	const program = createProgram(version, io, result);
+	try {
+		await program.parseAsync([...argv]);
+		return result.code;
+	} catch (error) {
+		if (error instanceof CommanderError) {
+			return error.code === "commander.helpDisplayed" ||
+				error.code === "commander.version" ||
+				error.exitCode === 0
+				? exitCodes.clean
+				: exitCodes.failed;
+		}
+		io.error(`statefulcss: ${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+		return exitCodes.failed;
+	}
 }

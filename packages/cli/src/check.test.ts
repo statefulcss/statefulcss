@@ -1,0 +1,144 @@
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+
+import { afterEach, describe, expect, it } from "vitest";
+
+import { run } from "./cli.js";
+
+// The project library's fixture projects, one folder for each case.
+const fixtures = fileURLToPath(new URL("../../project/fixtures/component-names/", import.meta.url));
+
+/** Runs the command from a folder, and gives its exit code and what it printed. */
+async function check(cwd: string, ...args: string[]) {
+	let out = "";
+	let error = "";
+	const code = await run(["node", "statefulcss", "check", ...args], {
+		cwd,
+		out: (text) => (out += text),
+		error: (text) => (error += text),
+		color: false,
+	});
+	return { code, out, error };
+}
+
+const folders: string[] = [];
+
+async function project(files: Record<string, string>): Promise<string> {
+	const folder = await mkdtemp(path.join(tmpdir(), "statefulcss-cli-"));
+	folders.push(folder);
+	for (const [file, text] of Object.entries(files)) {
+		await mkdir(path.dirname(path.join(folder, file)), { recursive: true });
+		await writeFile(path.join(folder, file), text);
+	}
+	return folder;
+}
+
+afterEach(async () => {
+	for (const folder of folders.splice(0)) await rm(folder, { recursive: true, force: true });
+});
+
+describe("statefulcss check", () => {
+	it("prints the findings by file, with the other places and a summary", async () => {
+		const result = await check(path.join(fixtures, "scoped-and-global"));
+		expect(result.code).toBe(1);
+		expect(result.out).toBe(
+			[
+				"src/Card.astro",
+				'  3:2  error    Two files style the root [data-component="card"], so their styles apply to the same elements. Rename one of the components.  component-names',
+				"                also at src/styles/card.css:1:1",
+				"",
+				"✖ 1 error, 0 warnings",
+				"  2 files read, 1 component.",
+				"",
+			].join("\n"),
+		);
+	});
+
+	it("exits with 0 when there's nothing to report", async () => {
+		const result = await check(path.join(fixtures, "different-names"));
+		expect(result).toMatchObject({ code: 0, out: "✔ No problems\n  2 files read, 2 components.\n" });
+	});
+
+	it("runs from a folder inside the project, and prints paths from there", async () => {
+		const result = await check(path.join(fixtures, "scoped-and-global/src/styles"));
+		expect(result.out).toContain("../Card.astro\n");
+		expect(result.out).toContain("also at card.css:1:1");
+	});
+
+	it("checks the project --project names", async () => {
+		const result = await check(fixtures, "--project", "attribute-in-two-css-files");
+		expect(result.code).toBe(1);
+		expect(result.out).toContain("attribute-in-two-css-files/a/card.css\n");
+	});
+
+	describe("warnings", () => {
+		const folder = path.join(fixtures, "scoped-in-astro-vue-svelte");
+
+		it("don't fail the run", async () => {
+			expect((await check(folder)).code).toBe(0);
+		});
+
+		it("fail it when there are more than --max-warnings", async () => {
+			expect((await check(folder, "--max-warnings", "0")).code).toBe(1);
+			expect((await check(folder, "--max-warnings", "1")).code).toBe(0);
+		});
+
+		it("are left out with --quiet, and don't count toward --max-warnings", async () => {
+			const result = await check(folder, "--quiet", "--max-warnings", "0");
+			expect(result).toMatchObject({ code: 0, out: "✔ No problems\n  3 files read, 1 component.\n" });
+		});
+	});
+
+	it("says in the summary what it didn't read, and lists it with --verbose", async () => {
+		const folder = path.join(fixtures, "syntax-error");
+		expect((await check(folder)).out).toBe(
+			"✔ No problems\n  1 file read, 1 component. 1 file wasn't read (--verbose lists them).\n",
+		);
+		const verbose = await check(folder, "--verbose");
+		expect(verbose.code).toBe(0);
+		expect(verbose.out).toContain("1 file wasn't read:\n    src/broken.css:1:1  Unclosed block\n");
+	});
+
+	it("counts a file with a style block it has no parser for as not fully read", async () => {
+		const result = await check(path.join(fixtures, "style-lang-without-parser"), "--verbose");
+		expect(result.out).toContain(
+			'1 file wasn\'t fully read:\n    A.vue:1:1  No parser for a <style lang="pcss"> block.\n',
+		);
+	});
+
+	describe("exits with 2 when the run itself fails", () => {
+		it("on a config error, with the config's own message", async () => {
+			const folder = await project({ "statefulcss.config.json": '{ "stric": true }', "a.css": "" });
+			const result = await check(folder);
+			expect(result.code).toBe(2);
+			expect(result.out).toBe("");
+			expect(result.error).toContain('Unknown setting "stric"');
+		});
+
+		it("when no file matches files", async () => {
+			const folder = await project({ "statefulcss.config.json": "{}", "notes.md": "# Notes\n" });
+			const result = await check(folder);
+			expect(result.code).toBe(2);
+			expect(result.error).toBe(
+				'No file in . matches the "files" setting (**/*.{css,scss,astro,vue,svelte}).\n',
+			);
+		});
+
+		it("on a bad option", async () => {
+			expect((await check(fixtures, "--max-warnings", "some")).code).toBe(2);
+			expect((await check(fixtures, "--fix")).code).toBe(2);
+		});
+	});
+
+	it("reads the defaults in a folder with no config", async () => {
+		const folder = await project({
+			"a.css": '[data-component="card"] { }',
+			"b.css": '[data-component="card"] { }',
+		});
+		const result = await check(folder);
+		expect(result.code).toBe(1);
+		expect(result.out).toContain("also at b.css:1:1");
+	});
+});

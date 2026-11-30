@@ -141,7 +141,35 @@ else
 	echo "Stylelint plugin: skipped (requires Node ^22.22.2, ^24.15.0 or >=26)"
 fi
 
-# CLI (Commander 15 requires >=22.12.0, the lowest Node in the matrix)
-npm install --no-audit --no-fund "$packs"/statefulcss-[0-9]*.tgz
-npx --no-install statefulcss --version
-echo "CLI: ok"
+# CLI (>=22.18.0, as config and core, which it loads). It installs with config, core and project: its tarball
+# depends on their exact versions.
+if node_at_least 22.18; then
+	npm install --no-audit --no-fund \
+		"$packs"/statefulcss-config-*.tgz \
+		"$packs"/statefulcss-core-*.tgz \
+		"$packs"/statefulcss-project-*.tgz \
+		"$packs"/statefulcss-[0-9]*.tgz
+	npx --no-install statefulcss --version
+
+	# Two projects: one whose names are unique, and one with the same root in two files.
+	mkdir -p check-clean check-clash
+	printf '{}\n' >check-clean/statefulcss.config.json
+	printf '[data-component="card"] {\n\tcolor: red;\n}\n' >check-clean/card.css
+	printf '[data-component="dialog"] {\n\tcolor: red;\n}\n' >check-clean/dialog.css
+	cp check-clean/statefulcss.config.json check-clean/card.css check-clash/
+	cp check-clean/card.css check-clash/other.css
+	npx --no-install statefulcss check --project check-clean
+	if output="$(npx --no-install statefulcss check --project check-clash 2>&1)"; then
+		echo "Expected statefulcss check to fail on check-clash, but it passed:"
+		echo "$output"
+		exit 1
+	fi
+	if ! grep -q "component-names" <<<"$output"; then
+		echo "Expected a component-names error on check-clash, got:"
+		echo "$output"
+		exit 1
+	fi
+	echo "CLI: ok"
+else
+	echo "CLI: skipped (requires Node >=22.18.0)"
+fi

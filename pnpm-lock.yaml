@@ -324,6 +324,12 @@ importers:
 
   packages/cli:
     dependencies:
+      '@statefulcss/config':
+        specifier: workspace:*
+        version: link:../config
+      '@statefulcss/project':
+        specifier: workspace:*
+        version: link:../project
       commander:
         specifier: ^15.1.0
         version: 15.1.0
@@ -335,7 +341,7 @@ importers:
         specifier: workspace:*
         version: link:../tsconfig
       '@types/node':
-        specifier: ^22.20.7
+        specifier: 'catalog:'
         version: 22.20.7
       eslint:
         specifier: 'catalog:'

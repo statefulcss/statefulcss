@@ -13,7 +13,7 @@
 	},
 	"dependencies": {
 		"@eslint/js": "catalog:",
-		"eslint-config-prettier": "^10.1.8",
+		"eslint-config-prettier": "^10.1.9",
 		"eslint-plugin-turbo": "^2.11.13",
 		"globals": "^17.14.0",
 		"typescript-eslint": "catalog:"

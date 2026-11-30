@@ -48,7 +48,7 @@ export function checkComponentVariableOwners(graph: ProjectGraph): Finding[] {
 			severity: "error",
 			message: `${ownersPhrase([first, second])} both read ${listOf(names)}. A component variable belongs to one component, so setting ${many ? "one" : "it"} changes both. ${
 				first.name === second.name
-					? "Rename one of the components."
+					? `Rename one of the components, and ${many ? "these variables" : "this variable"} with it.`
 					: `Rename ${many ? "them" : "it"} in the component ${many ? "they don't" : "it doesn't"} belong to.`
 			}`,
 			at: firstRead,

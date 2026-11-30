@@ -35,6 +35,8 @@ describe("component-variable-owners", () => {
 		// A CSS Module hashes the class, not the variable.
 		["c-hashed-class-roots", ["a.module.css:2:2 b.module.css:2:2"]],
 		["c-two-components-in-one-file", ["a.css:2:2 a.css:6:2"]],
+		// A SCSS fallback doesn't hide the name written whole before it.
+		["c-scss-fallback", ["tab-list.scss:2:2 tab.scss:3:2"]],
 	])("reports %s", async (fixture, expected) => {
 		expect(await findingsIn(fixture, componentVariableOwners)).toEqual(expected);
 	});
@@ -48,6 +50,8 @@ describe("component-variable-owners", () => {
 		"c-scope-without-root-block",
 		// Under attribute roots, an untagged class is no component.
 		"c-utility-class",
+		// Even in the component's own file, beside its root block.
+		"c-untagged-class-beside-root",
 		// What :global() selects belongs to no component.
 		"c-global-selection",
 	])("doesn't report %s", async (fixture) => {
@@ -71,7 +75,7 @@ describe("component-variable-owners", () => {
 		const project = await openProject({ folder: path.join(fixtures, "c-scoped-same-name") });
 		const finding = project.findings().find((one) => one.check === componentVariableOwners);
 		expect(finding?.message).toMatch(
-			/^Two components named "card" both read --c-card-gap\..* Rename one of the components\.$/,
+			/^Two components named "card" both read --c-card-gap\..* Rename one of the components, and this variable with it\.$/,
 		);
 	});
 });
@@ -80,6 +84,8 @@ describe("query-variable-owners", () => {
 	it.each([
 		["q-two-writers", ["tab.css:2:2 tabs.css:2:2"]],
 		["q-component-and-global", ["page.css:2:2 tabs.css:2:2"]],
+		// Every file a global element writes it in is named, the first owner's too.
+		["q-global-files-first", ["a.css:2:2 b.css:2:2 c.css:2:2"]],
 	])("reports %s", async (fixture, expected) => {
 		expect(await findingsIn(fixture, queryVariableOwners)).toEqual(expected);
 	});
@@ -91,6 +97,8 @@ describe("query-variable-owners", () => {
 		"q-root-and-part",
 		// Global elements alone are the page's own settings.
 		"q-only-global",
+		// Under attribute roots, an untagged class is no component, even beside the component's root block.
+		"q-untagged-class-beside-root",
 	])("doesn't report %s", async (fixture) => {
 		expect(await findingsIn(fixture, queryVariableOwners)).toEqual([]);
 	});

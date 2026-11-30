@@ -1,0 +1,4 @@
+$gap: 1rem;
+[data-component="tab"] {
+	--s-gap: var(--c-tab-list-gap, #{$gap});
+}

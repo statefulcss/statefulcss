@@ -81,16 +81,21 @@ export function joinGraph(folder: string, settings: Settings, unsorted: readonly
 		});
 	const componentVariables = new Index(["readers", "writers"]);
 	const queryVariables = new Index(["writers", "readers"]);
+	// Under attribute roots, a class with no `@component` tag names no component: what it reads and writes is no one's.
+	const named = (use: { untaggedClass?: true }) =>
+		!(use.untaggedClass && settings.componentRoot === "attribute");
 	for (const facts of files) {
 		facts.components.forEach((component, index) => {
 			const ref = { file: facts.path, index };
-			for (const read of component.componentVariables)
+			for (const read of component.componentVariables.filter(named))
 				componentVariables.add(read.name, "readers", ref, read.at);
-			for (const write of component.componentVariableWrites)
+			for (const write of component.componentVariableWrites.filter(named))
 				componentVariables.add(write.name, "writers", ref, write.at);
 			for (const variable of component.queryVariables)
-				for (const write of variable.writes) queryVariables.add(variable.name, "writers", ref, write.at);
-			for (const query of component.styleQueries) queryVariables.add(query.name, "readers", ref, query.at);
+				for (const write of variable.writes.filter(named))
+					queryVariables.add(variable.name, "writers", ref, write.at);
+			for (const query of component.styleQueries.filter(named))
+				queryVariables.add(query.name, "readers", ref, query.at);
 		});
 		for (const variable of facts.globalQueryVariables)
 			for (const write of variable.writes) queryVariables.add(variable.name, "writers", undefined, write.at);

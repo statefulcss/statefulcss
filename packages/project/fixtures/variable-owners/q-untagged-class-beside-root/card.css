@@ -1,0 +1,6 @@
+[data-component="card"] {
+	display: grid;
+}
+.card {
+	--q-button-blocked: true;
+}

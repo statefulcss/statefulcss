@@ -253,6 +253,54 @@ describe("factsOf, variables", () => {
 		expect(card?.incomplete).toEqual([{ kind: "root" }]);
 	});
 
+	it("reads a name written whole before a preprocessor's fallback, and marks a built name's element", async () => {
+		const text = [
+			'[data-component="card"] {',
+			"\tgap: var(--c-card-gap, #{$gap});",
+			"\tpadding: var(--c-card-padding, $padding);",
+			'\t[data-part="title"] { margin: var(--c-card-#{$size}-gap); }',
+			"}",
+		].join("\n");
+		const facts = await read("card.scss", text);
+		const [card] = facts.components;
+		expect(card?.componentVariables.map((one) => [one.name, short(one.at)])).toEqual([
+			["--c-card-gap", "2:2"],
+			["--c-card-padding", "3:2"],
+		]);
+		expect(card?.incomplete).toEqual([{ kind: "part", name: "title" }]);
+		expect(facts.unknowns.map((unknown) => [unknown.reason, textAt(text, unknown.at)])).toEqual([
+			["interpolation", "margin: var(--c-card-#{$size}-gap)"],
+		]);
+	});
+
+	it("marks what an untagged class beside the root block reads and writes", async () => {
+		const text = [
+			'[data-component="card"], .card { gap: var(--c-card-gap); }',
+			".card { --q-card-open: true; padding: var(--c-card-padding); }",
+		].join("\n");
+		const [card] = (await read("card.css", text)).components;
+		expect(card?.componentVariables.map((one) => [one.name, one.untaggedClass])).toEqual([
+			["--c-card-gap", undefined],
+			["--c-card-padding", true],
+		]);
+		expect(card?.queryVariables[0]?.writes[0]?.untaggedClass).toBe(true);
+	});
+
+	it("places a declaration without its semicolon, and a statement at-rule without the brace after it", async () => {
+		const text = [
+			'[data-component="card"] {',
+			"\tgap: var(--c-card-gap, // a comment",
+			"\t\t1rem);",
+			"\tcolor: red ;",
+			'\t[data-part="title"] { @include padded;}',
+			"}",
+		].join("\n");
+		const facts = await read("card.scss", text);
+		const [gap] = facts.components[0]!.componentVariables;
+		expect([gap?.at.endLine, gap?.at.endColumn]).toEqual([3, 8]);
+		expect(textAt(text, facts.unknowns[0]!.at)).toBe("@include padded;");
+	});
+
 	it("keeps the variable facts JSON", async () => {
 		const text = '[data-component="card"] { --q-card-open: true; padding: var(--c-card-gap); }';
 		const facts = await read("card.css", text);

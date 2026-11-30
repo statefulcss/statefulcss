@@ -1,7 +1,15 @@
 // What one file says, as plain JSON: names and places, with no PostCSS node and no object from core. A file's facts
 // depend only on its text and the settings, so they can be kept, compared, sent to a worker or printed.
-import { type Id, type Identity, type Model, type Position, writtenRange } from "@statefulcss/core";
-import type { Declaration, Node } from "postcss";
+import {
+	type Id,
+	type Identity,
+	type Model,
+	type Position,
+	readsOf,
+	roleOf,
+	writtenRange,
+} from "@statefulcss/core";
+import type { AtRule, Declaration, Node } from "postcss";
 import parser from "postcss-selector-parser";
 
 /** Where something is written. Lines and columns count from 1, as editors show them. */
@@ -104,6 +112,8 @@ export interface ComponentVariableRead {
 	readonly property: string;
 	/** The declaration that reads it. */
 	readonly at: Location;
+	/** Set when it's reached only through a class root with no `@component` tag. */
+	readonly untaggedClass?: true;
 }
 
 export interface ComponentVariableWrite {
@@ -112,6 +122,8 @@ export interface ComponentVariableWrite {
 	readonly value: string;
 	/** The declaration. */
 	readonly at: Location;
+	/** Set when it's reached only through a class root with no `@component` tag. */
+	readonly untaggedClass?: true;
 }
 
 /** One `--q-*` on one element. */
@@ -121,7 +133,11 @@ export interface QueryVariableFacts {
 	/** The root, as a rule. */
 	readonly on: ElementRef;
 	/** Every declaration of it, in the file's order. */
-	readonly writes: readonly { readonly at: Location }[];
+	readonly writes: readonly {
+		readonly at: Location;
+		/** Set when it's reached only through a class root with no `@component` tag. */
+		readonly untaggedClass?: true;
+	}[];
 }
 
 export interface StyleQueryFacts {
@@ -132,6 +148,8 @@ export interface StyleQueryFacts {
 	readonly by: ElementRef;
 	/** The `@container` rule's condition. */
 	readonly at: Location;
+	/** Set when it's reached only through a class root with no `@component` tag. */
+	readonly untaggedClass?: true;
 }
 
 /** The facts of a file that couldn't be read. */
@@ -201,11 +219,14 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 			...(variables.byComponent.get(facts.name) ?? noVariables()),
 		};
 	});
-	const unknowns = model.unknowns.map((unknown) => ({
-		reason: unknown.reason,
-		detail: unknown.detail,
-		at: locate.node(unknown.node),
-	}));
+	const unknowns = [
+		...model.unknowns.map((unknown) => ({
+			reason: unknown.reason,
+			detail: unknown.detail,
+			at: locate.node(unknown.node),
+		})),
+		...variables.unknowns,
+	].sort((a, b) => byPlace(a.at, b.at));
 	return {
 		path,
 		hash,
@@ -233,7 +254,7 @@ function noVariables(): VariableFacts {
 
 /** Who an element belongs to: a component, by name, or the page itself (`html`, `:root`, `a`). */
 type Owner =
-	| { readonly kind: "component"; readonly name: string; readonly on: ElementRef }
+	| { readonly kind: "component"; readonly component: Id; readonly name: string; readonly on: ElementRef }
 	| { readonly kind: "global"; readonly on: ElementRef };
 
 /**
@@ -245,7 +266,7 @@ function ownerOf(model: Model, id: Id): Owner | undefined {
 	if (!element) return undefined;
 	const named = (component: Id, on: ElementRef): Owner | undefined => {
 		const name = model.components[component]?.name;
-		return name === undefined ? undefined : { kind: "component", name, on };
+		return name === undefined ? undefined : { kind: "component", component, name, on };
 	};
 	switch (element.kind) {
 		case "root":
@@ -268,13 +289,44 @@ function ownerOf(model: Model, id: Id): Owner | undefined {
 }
 
 /**
+ * Whether a node is reached only through class roots with no `@component` tag. Under attribute roots such a class
+ * names no component, even beside the component's own root block: `.card` next to `[data-component="card"]`.
+ */
+function onlyUntaggedClass(model: Model, component: Id, node: Node): boolean {
+	const owner = model.components[component];
+	if (!owner) return false;
+	const around = new Set<Node>();
+	for (let current: Node | undefined = node; current; current = current.parent as Node | undefined)
+		around.add(current);
+	const roots = owner.rootBlocks.filter((identity) => around.has(identity.at.node));
+	return (
+		roots.length > 0 &&
+		roots.every((identity) => identity.kind === "class" && !taggedRule(model, identity.at.node, owner))
+	);
+}
+
+/** `{ untaggedClass: true }` when a node is reached only through untagged class roots; else nothing. */
+function untaggedClassOf(model: Model, owner: Owner, node: Node): { untaggedClass?: true } {
+	return owner.kind === "component" && onlyUntaggedClass(model, owner.component, node)
+		? { untaggedClass: true }
+		: {};
+}
+
+/** A `var()` whose name a preprocessor builds, `var(--c-#{$name}-gap)`, names nothing core can read. */
+const builtName = /[#$@{}]/;
+
+/**
  * The variables each component reads and writes, by its name, and the query variables global elements write. A
  * selector list makes one declaration for each of its blocks: each written declaration counts once on an element.
  */
 function variableFactsOf(
 	model: Model,
 	locate: ReturnType<typeof locator>,
-): { byComponent: Map<string, VariableFacts>; globalQueryVariables: QueryVariableFacts[] } {
+): {
+	byComponent: Map<string, VariableFacts>;
+	globalQueryVariables: QueryVariableFacts[];
+	unknowns: FileFacts["unknowns"];
+} {
 	const byComponent = new Map<string, Mutable<VariableFacts>>();
 	const of = (name: string) => {
 		let facts = byComponent.get(name);
@@ -283,6 +335,29 @@ function variableFactsOf(
 	};
 	const seen = new Set<string>();
 	const once = (key: string) => !seen.has(key) && Boolean(seen.add(key));
+	const unknowns: Mutable<FileFacts["unknowns"][number]>[] = [];
+	const markIncomplete = (owner: Owner | undefined) => {
+		if (owner?.kind !== "component" || !once(`unknown ${owner.name} ${JSON.stringify(owner.on)}`)) return;
+		const facts = of(owner.name);
+		facts.incomplete = [...facts.incomplete, owner.on];
+	};
+	const addRead = (
+		owner: Extract<Owner, { kind: "component" }>,
+		name: string,
+		declaration: Model["declarations"][number],
+	) => {
+		const facts = of(owner.name);
+		facts.componentVariables = [
+			...facts.componentVariables,
+			{
+				name,
+				on: owner.on,
+				property: declaration.property,
+				at: locate.declaration(declaration.node),
+				...untaggedClassOf(model, owner, declaration.node),
+			},
+		];
+	};
 
 	for (const read of model.reads) {
 		if (read.via !== "var" || read.role !== "component" || read.declaration === undefined) continue;
@@ -290,16 +365,32 @@ function variableFactsOf(
 		const owner = ownerOf(model, read.element);
 		if (!declaration || owner?.kind !== "component") continue;
 		if (!once(`read ${read.element} ${declaration.written} ${read.name}`)) continue;
-		const facts = of(owner.name);
-		facts.componentVariables = [
-			...facts.componentVariables,
-			{
-				name: read.name,
-				on: owner.on,
-				property: declaration.property,
-				at: locate.declaration(declaration.node),
-			},
-		];
+		addRead(owner, read.name, declaration);
+	}
+
+	// Core reads nothing from a value with a preprocessor's syntax in it. A name written whole in a `var()` is still
+	// read, `var(--c-gap, #{$gap})`; a `var()` whose name is built leaves the element not fully known.
+	for (const declaration of model.declarations) {
+		if (!declaration.valueUnread) continue;
+		const element = model.blocks[declaration.block]?.element;
+		const owner = element === undefined ? undefined : ownerOf(model, element);
+		if (owner?.kind !== "component") continue;
+		const reads = readsOf(declaration.value);
+		const named = reads.filter((read) => !builtName.test(read.name));
+		for (const read of named) {
+			if (roleOf(read.name) !== "component") continue;
+			if (!once(`read ${element} ${declaration.written} ${read.name}`)) continue;
+			addRead(owner, read.name, declaration);
+		}
+		if (named.length < (declaration.value.match(/\bvar\(/gi) ?? []).length) {
+			markIncomplete(owner);
+			if (once(`unread value ${declaration.written}`))
+				unknowns.push({
+					reason: "interpolation",
+					detail: declaration.value,
+					at: locate.declaration(declaration.node),
+				});
+		}
 	}
 
 	const globalQueryVariables: QueryVariableFacts[] = [];
@@ -321,6 +412,7 @@ function variableFactsOf(
 					on: owner.on,
 					value: declaration.value,
 					at: locate.declaration(declaration.node),
+					...untaggedClassOf(model, owner, declaration.node),
 				})),
 			];
 			continue;
@@ -328,7 +420,10 @@ function variableFactsOf(
 		const query = {
 			name: variable.name,
 			on: owner.on,
-			writes: declarations.map((declaration) => ({ at: locate.declaration(declaration.node) })),
+			writes: declarations.map((declaration) => ({
+				at: locate.declaration(declaration.node),
+				...untaggedClassOf(model, owner, declaration.node),
+			})),
 		};
 		if (owner.kind === "global") globalQueryVariables.push(query);
 		else {
@@ -340,8 +435,9 @@ function variableFactsOf(
 	for (const read of model.reads) {
 		if (read.via !== "style-query" || read.role !== "query") continue;
 		const owner = ownerOf(model, read.element);
-		if (owner?.kind !== "component") continue;
-		for (const query of model.blocks[read.block]?.queries ?? []) {
+		const block = model.blocks[read.block];
+		if (owner?.kind !== "component" || !block) continue;
+		for (const query of block.queries) {
 			for (const asked of query.styleQueries) {
 				if (asked.name !== read.name) continue;
 				const at = locate.position({ node: query.node, index: 0, endIndex: query.node.params.length });
@@ -349,19 +445,20 @@ function variableFactsOf(
 				const facts = of(owner.name);
 				facts.styleQueries = [
 					...facts.styleQueries,
-					{ name: asked.name, value: asked.value, by: owner.on, at },
+					{
+						name: asked.name,
+						value: asked.value,
+						by: owner.on,
+						at,
+						...untaggedClassOf(model, owner, block.node),
+					},
 				];
 			}
 		}
 	}
 
 	for (const unknown of model.unknowns) {
-		for (const id of unknown.elements) {
-			const owner = ownerOf(model, id);
-			if (owner?.kind !== "component" || !once(`unknown ${owner.name} ${JSON.stringify(owner.on)}`)) continue;
-			const facts = of(owner.name);
-			facts.incomplete = [...facts.incomplete, owner.on];
-		}
+		for (const id of unknown.elements) markIncomplete(ownerOf(model, id));
 	}
 
 	for (const facts of byComponent.values()) {
@@ -371,7 +468,7 @@ function variableFactsOf(
 		facts.styleQueries = [...facts.styleQueries].sort((a, b) => byPlace(a.at, b.at));
 	}
 	globalQueryVariables.sort((a, b) => byPlace(firstWrite(a), firstWrite(b)));
-	return { byComponent, globalQueryVariables };
+	return { byComponent, globalQueryVariables, unknowns };
 }
 
 function firstWrite(variable: QueryVariableFacts): Location {
@@ -485,8 +582,11 @@ export function locator(path: string, text: string, embedded = false) {
 		const start = written.source?.start;
 		const end = written.source?.end;
 		if (start?.offset !== undefined) {
-			// PostCSS's end offset counts the node's last character in, so its end is one past it.
-			return fromOffsets(start.offset, end?.offset !== undefined ? end.offset + 1 : start.offset);
+			if (end?.offset === undefined) return fromOffsets(start.offset, start.offset);
+			// A rule's or a block at-rule's end offset is its closing brace; a declaration's or a statement at-rule's
+			// is already past its last character.
+			const hasBlock = "nodes" in written && (written as AtRule).nodes !== undefined;
+			return fromOffsets(start.offset, hasBlock ? end.offset + 1 : end.offset);
 		}
 		const line = start?.line ?? 1;
 		const column = start?.column ?? 1;
@@ -508,13 +608,13 @@ export function locator(path: string, text: string, embedded = false) {
 			: node(at.node);
 	};
 
-	/**
-	 * A declaration, from its property to the end of its value, without the semicolon. PostCSS's end offset for a
-	 * declaration doesn't count as it does for rules, so the declaration's own text gives the end.
-	 */
+	/** A declaration, from its property to the end of its value, without the semicolon. */
 	const declaration = (written: Declaration): Location => {
 		const start = written.source?.start?.offset;
-		return start === undefined ? node(written) : fromOffsets(start, start + written.toString().length);
+		const end = written.source?.end?.offset;
+		if (start === undefined || end === undefined) return node(written);
+		const semicolon = /\s*;$/.exec(body.slice(start, end));
+		return fromOffsets(start, end - (semicolon?.[0].length ?? 0));
 	};
 
 	return { node, position, declaration, range: fromOffsets };

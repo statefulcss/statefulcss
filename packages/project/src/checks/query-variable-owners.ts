@@ -15,15 +15,24 @@ export function checkQueryVariableOwners(graph: ProjectGraph): Finding[] {
 		// Global elements alone are the page's own: themes and settings may write it in several files.
 		if (owners.filter((owner) => owner.name !== undefined).length === 0 || owners.length < 2) continue;
 		const [first, ...others] = owners;
+		const at = first!.uses[0]!.at;
 		findings.push({
 			check: queryVariableOwners,
 			severity: "error",
 			message: `${ownersPhrase(owners)} ${owners.length === 2 ? "both" : "all"} write ${variable.name}. A query variable inherits, so an element can get its answer from the wrong one. Only the component it belongs to should write it.`,
-			at: first!.uses[0]!.at,
-			// Each other owner's first write; global elements', one in each file.
-			related: others.flatMap((owner) =>
-				firstInEachFile(owner).map((at) => ({ message: `Also written by ${ownerName(owner)}.`, at })),
-			),
+			at,
+			// Each owner's first write in each file it writes in, so every file to fix is named.
+			related: [
+				...firstInEachFile(first!)
+					.filter((place) => place.file !== at.file)
+					.map((place) => ({ message: `Also written by ${ownerName(first!)}.`, at: place })),
+				...others.flatMap((owner) =>
+					firstInEachFile(owner).map((place) => ({
+						message: `Also written by ${ownerName(owner)}.`,
+						at: place,
+					})),
+				),
+			],
 		});
 	}
 	return findings;

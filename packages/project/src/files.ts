@@ -20,7 +20,8 @@ export async function listFiles(folder: string, settings: Settings): Promise<str
 		const name = path.basename(typeof entry === "string" ? entry : entry.name);
 		return name === "node_modules" || (name.startsWith(".") && name !== "." && name !== "..");
 	};
-	// A glob written from the config's folder with `./` matches the same paths as without it.
+	// Globs match paths from the config's folder, however they're written.
+	const fromFolder = (pattern: string): string => globFromFolder(folder, pattern);
 	const ignored = settings.ignoreFiles.map(fromFolder);
 	const listed = new Set<string>();
 	for await (const entry of glob(settings.files.map(fromFolder), {
@@ -50,8 +51,16 @@ export async function listFiles(folder: string, settings: Settings): Promise<str
 	return files;
 }
 
-function fromFolder(pattern: string): string {
-	return pattern.replace(/^(?:\.\/)+/, "");
+/**
+ * A glob as a path from the project's folder: `./src/**` is `src/**`, and an absolute glob or one through `../` that
+ * leads back into the folder is written from it. One that leads outside stays as written, and matches no file of the
+ * project.
+ */
+function globFromFolder(folder: string, pattern: string): string {
+	const plain = pattern.replace(/^(?:\.\/)+/, "");
+	if (!path.isAbsolute(plain) && !plain.startsWith("../")) return plain;
+	const relative = relativePath(folder, path.resolve(folder, plain));
+	return relative.startsWith("../") || path.isAbsolute(relative) ? plain : relative;
 }
 
 /** Whether a folder between the file and the project's folder has a config of its own: that's another project. */

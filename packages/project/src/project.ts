@@ -82,7 +82,7 @@ export async function factsFromText(
 	if ("notRead" in parsed) return unreadFacts(relative, hash, parsed.notRead);
 	const embedded = parsed.root.type === "document";
 	const facts = factsOf(analyze(parsed.root, settings), relative, hash, text, embedded);
-	const skipped = stylesNotRead(text, parsed.root);
+	const skipped = stylesNotRead(text, file, parsed.root, parsed.scss);
 	if (skipped.length === 0) return facts;
 	const locate = locator(relative, text, embedded);
 	return {

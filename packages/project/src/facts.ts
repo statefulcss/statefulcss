@@ -2,6 +2,7 @@
 // depend only on its text and the settings, so they can be kept, compared, sent to a worker or printed.
 import { type Identity, type Model, type Position, writtenRange } from "@statefulcss/core";
 import type { Node } from "postcss";
+import parser from "postcss-selector-parser";
 
 /** Where something is written. Lines and columns count from 1, as editors show them. */
 export interface Location {
@@ -98,7 +99,7 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 			.map((identity) => ({
 				identity: identityOf(identity),
 				isolation: isolationOf(identity),
-				tagged: taggedRule(identity.at.node),
+				tagged: taggedRule(model, identity.at.node, component),
 				at: locate.position(identity.at),
 			}));
 		const scopes = component.scopes.flatMap((id) => {
@@ -153,80 +154,57 @@ type Mutable<T> = { -readonly [Key in keyof T]: T[Key] };
 /**
  * Whether the root, at this place in a rule's selector, is the subject of its complex selector: nothing after it but
  * more conditions on the same element. `[data-component="card"]:hover` and `[data-component="card"][data-compact]`
- * style the root; `[data-component="card"] [data-part="title"]` and `[data-component="card"]::before` don't. A rule
- * that styles the root is a root block whatever it holds, declarations or only nested rules and at-rules.
+ * style the root; `[data-component="card"] [data-part="title"]` and `[data-component="card"]::before` don't. A root
+ * inside `:is()` or `:where()` is the subject when the `:is()` is. A rule that styles the root is a root block
+ * whatever it holds, declarations or only nested rules and at-rules.
  */
 function rootIsSubject(at: Position): boolean {
 	if (at.node.type !== "rule") return false;
-	const selector = at.node.selector;
-	// The root may sit inside `:is()` or `:where()`: its level is how many parentheses are open before it.
-	let level = 0;
-	for (let index = 0; index < at.index; index = skipQuoted(selector, index) + 1) {
-		const character = selector.charAt(index);
-		if (character === "(") level++;
-		else if (character === ")") level--;
+	let found: parser.Node | undefined;
+	try {
+		parser((selectors) => {
+			selectors.walk((node) => {
+				if (node.sourceIndex === at.index && (node.type === "attribute" || node.type === "class"))
+					found = node;
+			});
+		}).processSync(at.node.selector);
+	} catch {
+		return false;
 	}
-	let depth = level;
-	for (let index = at.endIndex; index < selector.length; index = skipQuoted(selector, index) + 1) {
-		const character = selector.charAt(index);
-		if (character === "(") {
-			depth++;
-			continue;
-		}
-		if (character === ")") {
-			depth--;
-			if (depth < level) level = depth;
-			continue;
-		}
-		if (depth !== level) continue;
-		if (character === ",") {
-			// The end of the complex selector, or of one argument of the `:is()` around the root.
-			if (level === 0) return true;
-			while (index < selector.length && depth >= level) {
-				index = skipQuoted(selector, index + 1);
-				const next = selector.charAt(index);
-				if (next === "(") depth++;
-				else if (next === ")") depth--;
-			}
-			level = depth;
-			continue;
-		}
-		if (/\s/.test(character)) {
-			const rest = selector.slice(index).trimStart();
-			if (rest === "" || rest.startsWith(",") || rest.startsWith(")")) continue;
-			return false;
-		}
-		if (character === ">" || character === "+" || character === "~") return false;
+	let current: parser.Node | undefined = found;
+	while (current) {
+		const complex: parser.Container | undefined = current.parent;
+		if (!complex) return false;
+		const after = complex.nodes.slice(complex.index(current) + 1);
 		if (
-			selector.startsWith("::", index) ||
-			/^:(?:before|after|first-line|first-letter)\b/i.test(selector.slice(index))
+			after.some(
+				(node) => node.type === "combinator" || (node.type === "pseudo" && isPseudoElement(node.value)),
+			)
 		) {
 			return false;
 		}
+		const wrapper: parser.Container | undefined = complex.parent;
+		if (!wrapper || wrapper.type === "root") return true;
+		if (wrapper.type !== "pseudo" || !/^:(?:is|where|matches|-webkit-any|-moz-any)$/i.test(wrapper.value))
+			return false;
+		current = wrapper as parser.Pseudo;
 	}
-	return true;
+	return false;
 }
 
-/** Past a quoted string or an attribute selector that starts at `index`; else `index` itself. */
-function skipQuoted(selector: string, index: number): number {
-	const character = selector.charAt(index);
-	const close = character === "[" ? "]" : character === '"' || character === "'" ? character : undefined;
-	if (!close) return index;
-	let at = index + 1;
-	while (at < selector.length && selector.charAt(at) !== close) {
-		const quote = selector.charAt(at);
-		at =
-			close === "]" && (quote === '"' || quote === "'")
-				? skipQuoted(selector, at) + 1
-				: at + (quote === "\\" ? 2 : 1);
-	}
-	return at;
+function isPseudoElement(value: string): boolean {
+	return value.startsWith("::") || /^:(?:before|after|first-line|first-letter)$/i.test(value);
 }
 
-/** Whether an `@component` doc comment is written right before a rule. */
-function taggedRule(rule: Position["node"]): boolean {
+/**
+ * Whether the doc comment right before a rule names the rule's component with its `@component` tag. Only such a tag
+ * makes a class a component under attribute roots.
+ */
+function taggedRule(model: Model, rule: Position["node"], component: Model["components"][number]): boolean {
 	const before = rule.prev();
-	return before?.type === "comment" && /@component\b/.test(before.text);
+	if (before?.type !== "comment" || component.nameFrom !== "tag") return false;
+	const doc = model.docComments.find((comment) => comment.node === before);
+	return doc?.componentName !== undefined && doc.componentName === component.name;
 }
 
 function identityOf(identity: Identity): RootIdentity {

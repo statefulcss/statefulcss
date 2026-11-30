@@ -7,25 +7,29 @@ import postcss, { CssSyntaxError, type Document, type Root, type Syntax } from "
 import html from "postcss-html";
 
 import type { NotRead } from "./facts.js";
+import { stylesheetText, unreadStyleBlocks, withoutInlineStyles } from "./markup.js";
 
 type Parse = (text: string, from: string) => Root | Document;
 
 const parseCss: Parse = (text, from) => postcss.parse(text, { from });
 
 /**
- * Parses a document's `<style>` blocks. `scss` is the project's postcss-scss, for `<style lang="scss">`; without it,
- * postcss-html looks from the working directory. Inline styles aren't read: when one makes the file unparsable, the
- * file is parsed again with every inline style blanked, each keeping its length so places don't move.
+ * Parses a document's `<style>` blocks. `scss` is the project's postcss-scss, for `<style lang="scss">`. The parser
+ * sees the text with a `<style>` inside a JavaScript string hidden, and with the `lang` of a block it has no parser
+ * for blanked, so it never looks for one elsewhere. Inline styles aren't read: when one makes the file unparsable,
+ * the file is parsed again with every inline style blanked. Each change keeps the text's length.
  */
 function parseHtml(text: string, from: string, scss: Syntax | undefined): Root | Document {
+	const expressions = writesExpressions(from);
 	const syntax = scss ? html({ scss }) : html;
 	if (!syntax.parse) throw new Error("postcss-html has no parser");
+	const seen = stylesheetText(text, expressions, scss ? withScss : withoutScss);
 	let document: Root | Document;
 	try {
-		document = syntax.parse(text, { from });
+		document = syntax.parse(seen, { from });
 	} catch (error) {
-		const blanked = withoutInlineStyles(text);
-		if (blanked === text) throw error;
+		const blanked = withoutInlineStyles(seen, expressions);
+		if (blanked === seen) throw error;
 		try {
 			document = syntax.parse(blanked, { from });
 		} catch {
@@ -33,47 +37,21 @@ function parseHtml(text: string, from: string, scss: Syntax | undefined): Root |
 		}
 	}
 	if (document.type !== "document") return document;
-	const embedded = path.extname(from).toLowerCase();
-	const kept = document.nodes.filter((root) => {
-		const tagStart = styleTagStart(root);
-		const inline = (root.source as { inline?: unknown } | undefined)?.inline === true;
-		// A `<style>` written inside a string in an Astro or Svelte expression is text the page shows.
-		const inExpression =
-			(embedded === ".astro" || embedded === ".svelte") &&
-			tagStart !== undefined &&
-			insideExpression(text, tagStart);
-		return !inline && !inExpression;
-	});
 	// postcss-html leaves a block's parent unset, so the document's list is replaced rather than each block removed.
-	document.nodes = kept;
+	document.nodes = document.nodes.filter(
+		(root) => (root.source as { inline?: unknown } | undefined)?.inline !== true,
+	);
 	return document;
 }
 
-/**
- * Blanks the value of every `style` attribute written in a tag of the markup, outside scripts and style blocks, so
- * a quote in a script's string can't reach into a stylesheet.
- */
-function withoutInlineStyles(text: string): string {
-	const skipped = rawTextRanges(text);
-	return text.replace(
-		/(<[a-z][^<>]*?\sstyle\s*=\s*)("[^"<>]*"|'[^'<>]*')/gi,
-		(match: string, before: string, value: string, offset: number) => {
-			if (skipped.some(([from, to]) => offset >= from && offset < to)) return match;
-			const inner = value.slice(1, -1).replace(/[^\n]/g, " ");
-			return `${before}${value[0]}${inner}${value[0]}`;
-		},
-	);
-}
+/** The languages of `<style lang>` blocks there's a parser for. */
+const withScss: ReadonlySet<string> = new Set(["css", "postcss", "scss"]);
+const withoutScss: ReadonlySet<string> = new Set(["css", "postcss"]);
 
-/** Where a document's comments, scripts and style blocks are: their text isn't markup. */
-function rawTextRanges(text: string): [number, number][] {
-	const ranges: [number, number][] = [];
-	for (const match of text.matchAll(
-		/<!--[\s\S]*?(?:-->|$)|<(script|style)\b[^>]*>[\s\S]*?(?:<\/\1\s*>|$)/gi,
-	)) {
-		ranges.push([match.index, match.index + match[0].length]);
-	}
-	return ranges;
+/** Astro and Svelte write `{…}` expressions in their markup. */
+function writesExpressions(file: string): boolean {
+	const extension = path.extname(file).toLowerCase();
+	return extension === ".astro" || extension === ".svelte";
 }
 
 /** Where a block's `<style` tag starts in the document: postcss-html keeps the markup before the block. */
@@ -86,110 +64,25 @@ function styleTagStart(root: Root): number | undefined {
 }
 
 /**
- * Whether an offset in an Astro or Svelte file falls inside a `{…}` expression of its markup. Frontmatter, scripts,
- * styles and comments are skipped. When the markup can't be read, the answer is no, which keeps the block.
- */
-function insideExpression(text: string, offset: number): boolean {
-	let at = 0;
-	const frontmatter = /^\s*---\r?\n/.exec(text);
-	if (frontmatter) {
-		const end = text.indexOf("\n---", frontmatter[0].length - 1);
-		if (end < 0) return false;
-		at = end + 4;
-	}
-	const lower = text.toLowerCase();
-	while (at < offset) {
-		if (text.startsWith("<!--", at)) {
-			const end = text.indexOf("-->", at + 4);
-			if (end < 0) return false;
-			at = end + 3;
-		} else if (/^<(script|style)[\s>]/i.test(text.slice(at, at + 8))) {
-			const name = lower.startsWith("<script", at) ? "script" : "style";
-			const close = lower.indexOf(`</${name}`, at);
-			if (close < 0) return false;
-			at = close + name.length + 2;
-		} else if (text.charAt(at) === "{") {
-			const end = braceEnd(text, at);
-			if (end === undefined) return false;
-			if (end > offset) return true;
-			at = end;
-		} else if (text.charAt(at) === "<" && /[a-z]/i.test(text.charAt(at + 1))) {
-			const end = tagEnd(text, at + 1);
-			if (end === undefined) return false;
-			// The block's own tag starts here, so nothing before it was left open.
-			if (end > offset) return false;
-			at = end;
-		} else at++;
-	}
-	return false;
-}
-
-/** Just after a tag's `>`. A `>` inside quotes or a `{…}` value doesn't end it. */
-function tagEnd(text: string, from: number): number | undefined {
-	let at = from;
-	while (at < text.length) {
-		const character = text.charAt(at);
-		if (character === ">") return at + 1;
-		if (character === '"' || character === "'") {
-			const end = text.indexOf(character, at + 1);
-			if (end < 0) return undefined;
-			at = end + 1;
-		} else if (character === "{") {
-			const end = braceEnd(text, at);
-			if (end === undefined) return undefined;
-			at = end;
-		} else at++;
-	}
-	return undefined;
-}
-
-/**
- * Just after the `}` that closes the `{` at `from`, past nested braces and quoted strings. A quote right after a
- * letter or a digit is text, not a string: `It's` in a JSX element inside the expression.
- */
-function braceEnd(text: string, from: number): number | undefined {
-	let depth = 0;
-	let at = from;
-	while (at < text.length) {
-		const character = text.charAt(at);
-		const opensString =
-			character === "`" ||
-			((character === '"' || character === "'") && !/[\p{L}\p{N}]/u.test(text.charAt(at - 1)));
-		if (opensString) {
-			at++;
-			while (at < text.length && text.charAt(at) !== character) at += text.charAt(at) === "\\" ? 2 : 1;
-			at++;
-			continue;
-		}
-		if (character === "{") depth++;
-		else if (character === "}" && --depth === 0) return at + 1;
-		at++;
-	}
-	return undefined;
-}
-
-/**
  * The `<style lang="…">` blocks of a document that gave no stylesheet: their language has no parser here, as
  * `lang="scss"` without postcss-scss. Each is listed, so the file isn't counted as fully read.
  */
-export function stylesNotRead(text: string, document: Root | Document): { lang: string; offset: number }[] {
+export function stylesNotRead(
+	text: string,
+	file: string,
+	document: Root | Document,
+	scssFound: boolean,
+): { lang: string; offset: number }[] {
 	if (document.type !== "document") return [];
+	const expressions = writesExpressions(file);
 	const read = new Set(
 		document.nodes.flatMap((root) => {
 			const start = root.type === "root" ? styleTagStart(root) : undefined;
 			return start === undefined ? [] : [start];
 		}),
 	);
-	// A tag in a comment or a script is no block, and one with `src` is read from its own file.
-	const hidden = rawTextRanges(text).filter(([from]) => !/^<style/i.test(text.slice(from, from + 6)));
-	const skipped: { lang: string; offset: number }[] = [];
-	for (const match of text.matchAll(/<style\b[^>]*?\blang\s*=\s*["']?([\w-]+)[^>]*>/gi)) {
-		const lang = match[1]?.toLowerCase() ?? "";
-		if (lang === "css" || read.has(match.index) || /\bsrc\s*=/i.test(match[0])) continue;
-		if (hidden.some(([from, to]) => match.index >= from && match.index < to)) continue;
-		skipped.push({ lang, offset: match.index });
-	}
-	return skipped;
+	const seen = stylesheetText(text, expressions, scssFound ? withScss : withoutScss);
+	return unreadStyleBlocks(text, seen, expressions, read);
 }
 
 /**
@@ -224,7 +117,9 @@ async function importScss(folder: string): Promise<Syntax | undefined> {
 /** The extensions a project's files can have. Any other file is listed as not read. */
 export const parsedExtensions = [".css", ".scss", ".astro", ".vue", ".svelte", ".html"] as const;
 
-export type Parsed = { readonly root: Root | Document } | { readonly notRead: NotRead };
+export type Parsed =
+	/** `scss` says whether postcss-scss was found for the file's project. */
+	{ readonly root: Root | Document; readonly scss: boolean } | { readonly notRead: NotRead };
 
 /**
  * Parses a file's text. `file` is its absolute path; `relative` is its path from the project's folder, for places;
@@ -263,7 +158,7 @@ export async function parseFile(
 	}
 
 	try {
-		return { root: parse(text, file) };
+		return { root: parse(text, file), scss: scss?.parse !== undefined };
 	} catch (error) {
 		if (error instanceof CssSyntaxError || isSyntaxError(error)) {
 			const line = error.line ?? 1;

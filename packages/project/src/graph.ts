@@ -2,7 +2,7 @@
 // whenever a file's facts change.
 import type { Settings } from "@statefulcss/config";
 
-import type { ComponentFacts, FileFacts, RootBlock } from "./facts.js";
+import type { ComponentFacts, FileFacts, Location, RootBlock } from "./facts.js";
 
 /**
  * Whether a root block names a component under the settings. With attribute roots, a class names a component only
@@ -27,6 +27,12 @@ export interface ProjectComponent {
 	readonly whole: ComponentFacts | undefined;
 }
 
+/** Someone using a name: a component, or a global element when `component` is undefined. */
+export interface Use {
+	readonly component: ComponentRef | undefined;
+	readonly at: Location;
+}
+
 export interface ProjectGraph {
 	/** Absolute. Every file's path is from here. */
 	readonly folder: string;
@@ -35,6 +41,18 @@ export interface ProjectGraph {
 	readonly files: readonly FileFacts[];
 	/** By name. */
 	readonly components: readonly ProjectComponent[];
+	/** Every `--c-*` name, by name, with the components that read it and the components that write it. */
+	readonly componentVariables: readonly {
+		readonly name: string;
+		readonly readers: readonly Use[];
+		readonly writers: readonly Use[];
+	}[];
+	/** Every `--q-*` name, by name, with who writes it and who asks about it with a style query. */
+	readonly queryVariables: readonly {
+		readonly name: string;
+		readonly writers: readonly Use[];
+		readonly readers: readonly Use[];
+	}[];
 }
 
 export function joinGraph(folder: string, settings: Settings, unsorted: readonly FileFacts[]): ProjectGraph {
@@ -61,7 +79,52 @@ export function joinGraph(folder: string, settings: Settings, unsorted: readonly
 						: undefined,
 			};
 		});
-	return { folder, settings, files, components };
+	const componentVariables = new Index(["readers", "writers"]);
+	const queryVariables = new Index(["writers", "readers"]);
+	for (const facts of files) {
+		facts.components.forEach((component, index) => {
+			const ref = { file: facts.path, index };
+			for (const read of component.componentVariables)
+				componentVariables.add(read.name, "readers", ref, read.at);
+			for (const write of component.componentVariableWrites)
+				componentVariables.add(write.name, "writers", ref, write.at);
+			for (const variable of component.queryVariables)
+				for (const write of variable.writes) queryVariables.add(variable.name, "writers", ref, write.at);
+			for (const query of component.styleQueries) queryVariables.add(query.name, "readers", ref, query.at);
+		});
+		for (const variable of facts.globalQueryVariables)
+			for (const write of variable.writes) queryVariables.add(variable.name, "writers", undefined, write.at);
+	}
+	return {
+		folder,
+		settings,
+		files,
+		components,
+		componentVariables: componentVariables.entries() as ProjectGraph["componentVariables"],
+		queryVariables: queryVariables.entries() as ProjectGraph["queryVariables"],
+	};
+}
+
+/** Uses of names, by name and by how they're used, in the order they're added. */
+class Index<Kind extends string> {
+	readonly #names = new Map<string, Record<Kind, Use[]>>();
+
+	constructor(readonly kinds: readonly Kind[]) {}
+
+	add(name: string, kind: Kind, component: ComponentRef | undefined, at: Location): void {
+		let uses = this.#names.get(name);
+		if (!uses) {
+			uses = Object.fromEntries(this.kinds.map((one) => [one, []])) as unknown as Record<Kind, Use[]>;
+			this.#names.set(name, uses);
+		}
+		uses[kind].push({ component, at });
+	}
+
+	entries(): ({ name: string } & Record<Kind, Use[]>)[] {
+		return [...this.#names.entries()]
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+			.map(([name, uses]) => ({ name, ...uses }));
+	}
 }
 
 /** The facts a reference points at. */

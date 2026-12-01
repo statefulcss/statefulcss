@@ -318,6 +318,42 @@ describe("factsOf, attributes and pseudo-states", () => {
 	});
 });
 
+describe("factsOf, parts and slots", () => {
+	const short = (at: readonly Location[]) => at.map((one) => `${one.line}:${one.column}-${one.endColumn}`);
+
+	it("lists every part and slot a component names, and says which parts are only named in :has()", async () => {
+		const text = [
+			'[data-component="field"] {',
+			'\t[data-part="label"] { color: red; }',
+			'\t&:has([data-part="input"]:disabled) { opacity: 0.5; }',
+			'\t> [data-part="footer"] > [data-slot="action"] { margin: 0; }',
+			'\t[data-part="label"]:hover { color: blue; }',
+			"}",
+			'@scope ([data-component="field"]) to ([data-component]) { [data-slot="hint"] { color: gray; } }',
+		].join("\n");
+		const [field] = (await read("field.css", text)).components;
+		expect(field?.parts.map((one) => [one.name, one.styled, short(one.at)])).toEqual([
+			["label", true, ["2:2-21", "5:2-21"]],
+			["input", false, ["3:8-27"]],
+			["footer", true, ["4:4-24"]],
+		]);
+		expect(field?.slots.map((one) => [one.name, short(one.at)])).toEqual([
+			["action", ["4:27-47"]],
+			["hint", ["7:59-77"]],
+		]);
+	});
+
+	it("leaves out the parts an untagged class names under attribute roots", async () => {
+		const [card] = (
+			await read(
+				"card.css",
+				'.card [data-part="x"] { gap: 0; }\n[data-component="card"] [data-part="y"] { gap: 0; }',
+			)
+		).components;
+		expect(card?.parts.map((one) => one.name)).toEqual(["y"]);
+	});
+});
+
 describe("factsOf, variables", () => {
 	const short = (at: Location) => `${at.line}:${at.column}`;
 

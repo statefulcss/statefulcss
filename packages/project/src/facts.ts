@@ -91,6 +91,10 @@ export interface ComponentFacts {
 	readonly attributes: readonly AttributeFacts[];
 	/** Pseudo-class states: `:hover` on the root, `:disabled` on the input part. */
 	readonly pseudoStates: readonly PseudoStateFacts[];
+	/** Every part its selectors name, in the order first named. */
+	readonly parts: readonly PartFacts[];
+	/** Every slot its selectors name, in the order first named. */
+	readonly slots: readonly SlotFacts[];
 	/** Every `--c-*` it reads. */
 	readonly componentVariables: readonly ComponentVariableRead[];
 	/** Every `--c-*` it writes, for a component placed inside it. */
@@ -146,6 +150,22 @@ export interface PseudoStateFacts {
 	readonly text: string;
 	/** Core's state group: `interaction`, `semantic`, `blocking`, `context` or `visited`. */
 	readonly group: string;
+	readonly at: readonly Location[];
+}
+
+/** One part a component's selectors name. */
+export interface PartFacts {
+	readonly name: string;
+	/** False when the part is only named inside `:has()`: the component asks about it but never styles it. */
+	readonly styled: boolean;
+	/** Every place a selector names it: the whole attribute, `[data-part="title"]`. */
+	readonly at: readonly Location[];
+}
+
+/** One slot a component's selectors name. */
+export interface SlotFacts {
+	readonly name: string;
+	/** Every place a selector names it: the whole attribute, `[data-slot="action"]`. */
 	readonly at: readonly Location[];
 }
 
@@ -219,7 +239,10 @@ export function unreadFacts(path: string, hash: string, notRead: NotRead): FileF
  */
 export function factsOf(model: Model, path: string, hash: string, text: string, embedded = false): FileFacts {
 	const locate = locator(path, text, embedded);
-	const byName = new Map<string, Mutable<Omit<ComponentFacts, keyof VariableFacts | keyof StateFacts>>>();
+	const byName = new Map<
+		string,
+		Mutable<Omit<ComponentFacts, keyof VariableFacts | keyof StateFacts | "parts" | "slots">>
+	>();
 
 	for (const component of model.components) {
 		const kind = model.sheets[component.sheet]?.kind;
@@ -263,6 +286,7 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 	}
 	const variables = variableFactsOf(model, locate);
 	const states = stateFactsOf(model, locate);
+	const named = partsAndSlotsOf(model, locate);
 
 	const components = [...byName.values()].map((facts) => {
 		const rootBlocks = [...facts.rootBlocks].sort((a, b) => byPlace(a.at, b.at));
@@ -277,6 +301,7 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 			scopes: [...facts.scopes].sort((a, b) => byPlace(a.at, b.at)),
 			...(variables.byComponent.get(facts.name) ?? noVariables()),
 			...(states.get(facts.name) ?? { attributes: [], pseudoStates: [] }),
+			...(named.get(facts.name) ?? { parts: [], slots: [] }),
 		};
 	});
 	const unknowns = [
@@ -419,6 +444,61 @@ function stateFactsOf(model: Model, locate: ReturnType<typeof locator>): Map<str
 		result.set(name, {
 			attributes: [...attributes.values()].sort((a, b) => byPlace(first(a), first(b))),
 			pseudoStates: [...states.values()].sort((a, b) => byPlace(first(a), first(b))),
+		});
+	}
+	return result;
+}
+
+/**
+ * The parts and slots each component's selectors name, by its name. A part comes from core's part references: every
+ * place a selector names it, a `:has()` included. A slot comes from the slot steps of the component's blocks. Under
+ * attribute roots, a name reached only through an untagged class root is no component's.
+ */
+function partsAndSlotsOf(
+	model: Model,
+	locate: ReturnType<typeof locator>,
+): Map<string, Pick<ComponentFacts, "parts" | "slots">> {
+	type Named = { name: string; styled: boolean; at: Location[] };
+	const byComponent = new Map<string, { parts: Map<string, Named>; slots: Map<string, Named> }>();
+	const of = (name: string) => {
+		let facts = byComponent.get(name);
+		if (!facts) byComponent.set(name, (facts = { parts: new Map(), slots: new Map() }));
+		return facts;
+	};
+	const add = (map: Map<string, Named>, name: string, styled: boolean, at: Location) => {
+		let entry = map.get(name);
+		if (!entry) map.set(name, (entry = { name, styled: false, at: [] }));
+		if (styled) entry.styled = true;
+		if (!entry.at.some((one) => one.line === at.line && one.column === at.column)) entry.at.push(at);
+	};
+	const untagged = (block: Model["blocks"][number], component: Id) =>
+		model.settings.componentRoot === "attribute" && throughUntaggedClass(model, block, component);
+
+	for (const reference of model.partReferences) {
+		if (reference.name === undefined || reference.component === undefined) continue;
+		const owner = model.components[reference.component];
+		if (!owner) continue;
+		const blocks = reference.blocks.flatMap((id) => model.blocks[id] ?? []);
+		if (blocks.length > 0 && blocks.every((block) => untagged(block, owner.id))) continue;
+		add(of(owner.name).parts, reference.name, !reference.inHas, locate.position(reference.at));
+	}
+
+	for (const block of model.blocks) {
+		const owner = ownerOf(model, block.element);
+		if (owner?.kind !== "component" || untagged(block, owner.component)) continue;
+		for (const step of block.path)
+			if (step.names === "slot" && step.name !== undefined)
+				add(of(owner.name).slots, step.name, true, locate.position(step.at));
+	}
+
+	const result = new Map<string, Pick<ComponentFacts, "parts" | "slots">>();
+	const first = (entry: Named) => entry.at[0] ?? noPlace;
+	for (const [name, { parts, slots }] of byComponent) {
+		result.set(name, {
+			parts: [...parts.values()].sort((a, b) => byPlace(first(a), first(b))),
+			slots: [...slots.values()]
+				.sort((a, b) => byPlace(first(a), first(b)))
+				.map((slot) => ({ name: slot.name, at: slot.at })),
 		});
 	}
 	return result;

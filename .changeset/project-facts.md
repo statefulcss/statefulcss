@@ -7,3 +7,5 @@ A component's facts now give each `--c-*` read its fallback's text. A name read 
 A component's facts now hold its doc comment (`doc`): its title, `@description`, `@queries`, `@sets`, `@reads` and every tag. The graph lists, for each `--q-*`, the components whose doc comment names it under `@queries` (`listedBy`).
 
 A component's facts now list the attributes its selectors ask about (`attributes`), on each element, with every value named with `=`, whether one is written without a value, and whether another operator leaves the list open. They also list its pseudo-class states (`pseudoStates`), on each element, with core's state group. A `:has()` that asks about a state is one state, read whole, even with a list inside.
+
+A component's facts now list the parts and slots its selectors name (`parts`, `slots`), with every place. A part named only inside `:has()` is marked as not styled.

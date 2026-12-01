@@ -960,9 +960,14 @@ function selectorParts(text: string): {
 /** A plain word: no space, no function, no quotes, no preprocessor's syntax. */
 const literal = /^[\w.%+-]+$/;
 
-/** CSS's white space only: a no-break space is part of a value. */
+/** CSS's white space only: a no-break space is part of a value. A loop, so a long run of spaces costs nothing. */
 function trimCss(value: string): string {
-	return value.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, "");
+	const space = (index: number) => " \t\n\r\f".includes(value[index] ?? "x");
+	let start = 0;
+	let end = value.length;
+	while (start < end && space(start)) start++;
+	while (end > start && space(end - 1)) end--;
+	return value.slice(start, end);
 }
 
 /** Keywords every property takes: their value comes from elsewhere, so they're never a known answer. */

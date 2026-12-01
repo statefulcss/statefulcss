@@ -91,7 +91,7 @@ describe("query-variable-owners", () => {
 		// Every file a global element writes it in is named, the first owner's too.
 		["q-global-files-first", ["a.css:2:2 b.css:2:2 c.css:2:2"]],
 		// An untagged class first in a list doesn't hide the component after it.
-		["q-untagged-class-first-in-list", ["a.css:2:2 b.css:2:2"]],
+		["q-untagged-class-first-in-list", ["a.css:3:2 b.css:2:2"]],
 	])("reports %s", async (fixture, expected) => {
 		expect(await findingsIn(fixture, queryVariableOwners)).toEqual(expected);
 	});

@@ -1,0 +1,5 @@
+/** @component card */
+/* stylelint-disable-next-line color-named */
+.card {
+	gap: var(--c-gap);
+}

@@ -8,7 +8,7 @@ A component's facts now hold its doc comment (`doc`): its title, `@description`,
 
 A component's facts now list the attributes its selectors ask about (`attributes`), on each element, with every value named with `=`, whether one is written without a value, and whether another operator leaves the list open. They also list its pseudo-class states (`pseudoStates`), on each element, with core's state group. A `:has()` that asks about a state is one state, read whole, even with a list inside.
 
-A component's facts now list the parts and slots its selectors name (`parts`, `slots`), with every place. A part named only inside `:has()` is marked as not styled. The parts and slots on the way to what `:global()` selects are still the component's.
+A component's facts now list the parts its selectors name and the slots they reach (`parts`, `slots`), with every place. A slot named only inside a selector function, such as `:has()`, isn't listed. A part named only inside `:has()` is marked as not styled. The parts and slots on the way to what `:global()` selects are still the component's.
 
 A file's facts now list the container names it declares (`containers`), with the type `container` or `container-type` gives and the component that declares each, and the `--t-*` tokens its global elements declare (`tokens`), with their theme. The graph indexes both: each container with who declares it, and each token with every place it's declared.
 

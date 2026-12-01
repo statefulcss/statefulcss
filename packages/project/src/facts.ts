@@ -118,7 +118,10 @@ export interface ComponentFacts {
 	readonly pseudoStates: readonly PseudoStateFacts[];
 	/** Every part its selectors name, in the order first named. */
 	readonly parts: readonly PartFacts[];
-	/** Every slot its selectors name, in the order first named. */
+	/**
+	 * Every slot its selectors reach, in the order first reached: a slot on the way to an element. A slot named only
+	 * inside a selector function, as in `:has(> [data-slot="tool"])`, isn't listed.
+	 */
 	readonly slots: readonly SlotFacts[];
 	/** Every `--c-*` it reads. */
 	readonly componentVariables: readonly ComponentVariableRead[];
@@ -484,7 +487,16 @@ function stateFactsOf(model: Model, locate: ReturnType<typeof locator>): Map<str
 	};
 
 	for (const block of model.blocks) {
-		const owner = ownerOf(model, block.element);
+		// What `:global()` selects is no one's, but what the selector asks on the way to it is the component's.
+		const found = ownerOf(model, block.element);
+		const foreign = found === undefined && model.elements[block.element]?.kind === "foreign";
+		const via = foreign ? rootStepOwner(model, block) : undefined;
+		const viaName = via === undefined ? undefined : model.components[via]?.name;
+		const owner: Owner | undefined =
+			found ??
+			(via !== undefined && viaName !== undefined
+				? { kind: "component", component: via, name: viaName, on: { kind: "other", key: "" } }
+				: undefined);
 		if (owner?.kind !== "component") continue;
 		if (model.settings.componentRoot === "attribute" && throughUntaggedClass(model, block, owner.component))
 			continue;
@@ -530,6 +542,7 @@ function stateFactsOf(model: Model, locate: ReturnType<typeof locator>): Map<str
 		};
 
 		for (const condition of block.conditions) {
+			if (foreign && (condition.on === "subject" || condition.on === "host")) continue;
 			const on = conditionElement(model, block, condition, owner);
 			if (on) visit(condition, on);
 		}
@@ -610,8 +623,10 @@ function partsAndSlotsOf(
 	return result;
 }
 
-/** The component whose root block writes a block's root step. */
+/** The component whose root block, or whose scope, writes a block's root step. */
 function rootStepOwner(model: Model, block: Model["blocks"][number]): Id | undefined {
+	const scope = block.scope === undefined ? undefined : model.scopes[block.scope];
+	if (scope?.component !== undefined) return scope.component;
 	const [root] = block.path;
 	if (root?.names !== "root") return undefined;
 	return model.components.find((component) =>
@@ -659,13 +674,14 @@ function containersOf(model: Model, locate: ReturnType<typeof locator>): Contain
 		const key = elementKey(block);
 		if (typeOn.has(key)) continue;
 		const type = declaration.value.trim().toLowerCase();
-		typeOn.set(key, plain(type) ? type : undefined);
+		typeOn.set(key, plain(type) && !cssWide.has(type) ? type : undefined);
 	}
 	for (const declaration of model.declarations) {
 		const block = model.blocks[declaration.block];
 		if (!block || (declaration.property !== "container-name" && declaration.property !== "container"))
 			continue;
-		const slash = declaration.value.indexOf("/");
+		// The first slash that isn't escaped: `my\\/box` is one name.
+		const slash = declaration.value.search(/(?<!\\)\//);
 		const names = (slash === -1 ? declaration.value : declaration.value.slice(0, slash)).trim();
 		const type =
 			slash === -1
@@ -681,7 +697,8 @@ function containersOf(model: Model, locate: ReturnType<typeof locator>): Contain
 		const on = named ? owner.on : undefined;
 		const at = locate.declaration(declaration.node);
 		// Names are separated by white space that isn't escaped: `my\ box` is one name.
-		for (const name of names.split(/(?<!\\)\s+/)) {
+		// CSS's white space only: a no-break space is part of a name.
+		for (const name of names.split(/(?<!\\)[ \t\n\r\f]+/)) {
 			if (name === "" || notContainerNames.has(name.toLowerCase())) continue;
 			const key = `${declaration.written} ${block.element} ${component} ${JSON.stringify(on)} ${name}`;
 			if (seen.has(key)) continue;
@@ -690,7 +707,7 @@ function containersOf(model: Model, locate: ReturnType<typeof locator>): Contain
 				name,
 				type:
 					declaration.property === "container"
-						? type !== undefined && plain(type)
+						? type !== undefined && plain(type) && !cssWide.has(type)
 							? type
 							: undefined
 						: typeOn.get(elementKey(block)),
@@ -736,14 +753,23 @@ function causesOf(model: Model, blockId: Id, owner: Owner): Cause[] {
 	if (!block) return [];
 	const causes: Cause[] = [];
 	for (const query of block.queries) causes.push(...queryCauses(query));
+	// A scope's own limit is the component boundary; any other limit depends on the page around the element.
+	const scope = block.scope === undefined ? undefined : model.scopes[block.scope];
+	if (scope?.limit !== undefined && !scope.limitIsComponents && !scope.limitIsGlobalComponents)
+		causes.push({ kind: "unknown", text: `@scope ${scope.node.params}` });
+	// What comes before the root keeps only its attributes and states as conditions: a type, a class or an id there
+	// (`dialog &`, `.dark &`) is something nothing watches, so it's an unknown cause.
+	const context = contextBefore(block);
+	if (context !== undefined) causes.push({ kind: "unknown", text: context });
 	const element = model.elements[block.element];
 	if (owner.kind === "global" && element?.kind === "global") {
-		const parts = selectorParts(element.selector);
-		if (parts.attributes.length > 0 || parts.pseudoClasses.length > 0)
-			causes.push({ kind: "selector", on: owner.on, text: element.selector, ...parts });
+		const { attributes, pseudoClasses, has } = selectorParts(element.selector);
+		if (attributes.length > 0 || pseudoClasses.length > 0)
+			causes.push({ kind: "selector", on: owner.on, text: element.selector, attributes, pseudoClasses, has });
 	}
 	for (const condition of block.conditions) {
-		if (condition.kind === "unknown" || isSiblingPosition(condition)) {
+		const parts = selectorParts(condition.text);
+		if (condition.kind === "unknown" || isSiblingPosition(condition) || parts.sibling) {
 			causes.push({ kind: "unknown", text: condition.text });
 			continue;
 		}
@@ -752,7 +778,9 @@ function causesOf(model: Model, blockId: Id, owner: Owner): Cause[] {
 			kind: "selector",
 			on: on ?? "context",
 			text: condition.text,
-			...selectorParts(condition.text),
+			attributes: parts.attributes,
+			pseudoClasses: parts.pseudoClasses,
+			has: parts.has,
 		});
 	}
 	// Core folds a class, an id or a type on a part or a slot into its step (`[data-part="a"].extra`): the write
@@ -763,6 +791,30 @@ function causesOf(model: Model, blockId: Id, owner: Owner): Cause[] {
 	if (block.kind === "unknown" && !causes.some((cause) => cause.kind === "unknown"))
 		causes.push({ kind: "unknown", text: block.selector });
 	return causes;
+}
+
+/**
+ * The selector before the root, when it names a type, a class or an id: core keeps only its attributes and states.
+ * `html` is every element's ancestor, so it asks nothing.
+ */
+function contextBefore(block: Model["blocks"][number]): string | undefined {
+	const [root] = block.path;
+	if (root?.names !== "root") return undefined;
+	const index = block.selector.indexOf(root.text);
+	const before = index > 0 ? block.selector.slice(0, index).trim() : "";
+	if (before === "") return undefined;
+	let names = false;
+	try {
+		parser((selectors) => {
+			selectors.walk((node) => {
+				if (node.type === "class" || node.type === "id") names = true;
+				if (node.type === "tag" && node.value.toLowerCase() !== "html") names = true;
+			});
+		}).processSync(before.replace(/[>+~]\s*$/, ""));
+	} catch {
+		return before;
+	}
+	return names ? before : undefined;
 }
 
 /** Whether a part's or a slot's step names a class, an id or a type besides its attribute. */
@@ -814,7 +866,8 @@ function queryCauses(query: Model["blocks"][number]["queries"][number]): Cause[]
 				.replace(/[()]/g, " ")
 				.split(/\s+/)
 				.filter((word) => word !== "");
-			if (/\bor\b|\bnot\b|scroll-state\s*\(/i.test(rest)) return unknown;
+			// `or`, a `not` around a group, or a function that isn't `style()` (`scroll-state()`, `anchored()`).
+			if (/\bor\b|\bnot\b|[\w-]\s*\(/i.test(rest)) return unknown;
 			// Once the style queries and `and` are out, anything left asks about the container's size.
 			const size = words.some((word) => word.toLowerCase() !== "and");
 			const causes: Cause[] = [];
@@ -863,15 +916,31 @@ function functionsIn(text: string, name: string): string[] | undefined {
 	return found;
 }
 
-/** The attributes and pseudo-classes a condition's text reads, and whether it holds a `:has()`. */
-function selectorParts(text: string): { attributes: string[]; pseudoClasses: string[]; has: boolean } {
+/**
+ * The attributes and pseudo-classes a condition's text reads, and whether it holds a `:has()`. A class or an id is
+ * read through the `class` or `id` attribute. `sibling` is set when a `:has()` looks at siblings (`:has(+ …)`):
+ * they're outside the subtree a watcher would follow.
+ */
+function selectorParts(text: string): {
+	attributes: string[];
+	pseudoClasses: string[];
+	has: boolean;
+	sibling: boolean;
+} {
 	const attributes = new Set<string>();
 	const pseudoClasses = new Set<string>();
 	let has = false;
+	let sibling = false;
 	try {
 		parser((selectors) => {
 			selectors.walk((node) => {
 				if (node.type === "attribute") attributes.add(node.attribute.toLowerCase());
+				if (node.type === "class") attributes.add("class");
+				if (node.type === "id") attributes.add("id");
+				if (node.type === "combinator" && /[+~]/.test(node.value)) {
+					for (let up = node.parent?.parent; up; up = up.parent?.parent)
+						if (up.type === "pseudo" && up.value.toLowerCase() === ":has") sibling = true;
+				}
 				if (node.type !== "pseudo") return;
 				const name = node.value.toLowerCase();
 				if (name === ":has") has = true;
@@ -885,7 +954,7 @@ function selectorParts(text: string): { attributes: string[]; pseudoClasses: str
 	} catch {
 		// A condition the parser can't read reads nothing it can name.
 	}
-	return { attributes: [...attributes], pseudoClasses: [...pseudoClasses], has };
+	return { attributes: [...attributes], pseudoClasses: [...pseudoClasses], has, sibling };
 }
 
 /** A plain word: no space, no function, no quotes, no preprocessor's syntax. */
@@ -896,13 +965,16 @@ function trimCss(value: string): string {
 	return value.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, "");
 }
 
+/** Keywords every property takes: their value comes from elsewhere, so they're never a known answer. */
+const cssWide = new Set(["inherit", "initial", "unset", "revert", "revert-layer"]);
+
 /** A value as a type can list it: a plain word, or anything else as unread. */
 function valueText(declaration: Model["declarations"][number]): {
 	kind: "literal" | "unread";
 	text: string;
 } {
 	const text = trimCss(declaration.value);
-	return !declaration.valueUnread && literal.test(text)
+	return !declaration.valueUnread && literal.test(text) && !cssWide.has(text.toLowerCase())
 		? { kind: "literal", text }
 		: { kind: "unread", text };
 }
@@ -939,8 +1011,13 @@ type PrivateValue = Extract<QueryValue, { kind: "private" }>["values"][number];
 
 /**
  * Every value a private can have, each with the causes of the block that writes it, read against that block's own
- * element. A private that reads another private alone is followed, its causes added after the outer ones. A private
- * no one writes, or a loop, gives one unread value: nothing is known there.
+ * element. A private that reads another private alone is followed, its causes added after the outer ones.
+ *
+ * What the facts can't settle is one unread value with no causes, beside the others: a private no one writes, a loop,
+ * no write that always applies (the element may inherit another value), or syntax core couldn't read on the element
+ * (an `@include` may write it). Under attribute roots, a write through an untagged class is no component's, so it
+ * doesn't count. On a global element, the same private on every global element counts: `:root` and
+ * `:root[data-theme="night"]` are the same element in the page.
  */
 function privateValues(
 	model: Model,
@@ -949,31 +1026,48 @@ function privateValues(
 	visiting: Set<Id>,
 ): PrivateValue[] {
 	const variable = source === undefined ? undefined : model.variables[source];
-	if (!variable || source === undefined || visiting.has(source) || variable.writes.length === 0)
-		return [{ kind: "unread", text: `var(${name})`, when: [] }];
+	const unread = (text: string): PrivateValue => ({ kind: "unread", text, when: [] });
+	if (!variable || source === undefined || visiting.has(source)) return [unread(`var(${name})`)];
+	const global = model.elements[variable.element]?.kind === "global";
+	const variables = global
+		? model.variables.filter(
+				(one) => one.name === variable.name && model.elements[one.element]?.kind === "global",
+			)
+		: [variable];
 	visiting.add(source);
 	const values: PrivateValue[] = [];
 	const seen = new Set<string>();
-	for (const id of variable.writes) {
-		const declaration = model.declarations[id];
-		const element = declaration === undefined ? undefined : model.blocks[declaration.block]?.element;
-		const owner = element === undefined ? undefined : ownerOf(model, element);
-		if (!declaration || !owner) continue;
-		const when = causesOf(model, declaration.block, owner);
-		const inner = privateRead(model, declaration);
-		const found = inner
-			? privateValues(model, inner.name, inner.source, visiting).map((value) => ({
-					...value,
-					when: [...when, ...value.when],
-				}))
-			: [{ ...valueText(declaration), when }];
-		for (const value of found) {
-			const key = JSON.stringify(value);
-			if (seen.has(key)) continue;
-			seen.add(key);
-			values.push(value);
+	const add = (value: PrivateValue) => {
+		const key = JSON.stringify(value);
+		if (seen.has(key)) return;
+		seen.add(key);
+		values.push(value);
+	};
+	for (const one of variables) {
+		for (const id of one.writes) {
+			const declaration = model.declarations[id];
+			const block = declaration === undefined ? undefined : model.blocks[declaration.block];
+			const owner = block === undefined ? undefined : ownerOf(model, block.element);
+			if (!declaration || !block || !owner) continue;
+			if (
+				owner.kind === "component" &&
+				model.settings.componentRoot === "attribute" &&
+				throughUntaggedClass(model, block, owner.component)
+			)
+				continue;
+			const when = causesOf(model, declaration.block, owner);
+			const inner = privateRead(model, declaration);
+			if (!inner) {
+				add({ ...valueText(declaration), when });
+				continue;
+			}
+			for (const value of privateValues(model, inner.name, inner.source, visiting))
+				add({ ...value, when: [...when, ...value.when] });
 		}
+		for (const unknown of model.unknowns)
+			if (unknown.elements.includes(one.element)) add(unread(unknown.detail ?? unknown.reason));
 	}
+	if (!values.some((value) => value.when.length === 0)) add(unread(`var(${name})`));
 	visiting.delete(source);
 	return values;
 }
@@ -1069,23 +1163,6 @@ function ownerOf(model: Model, id: Id): Owner | undefined {
 }
 
 /**
- * Whether a node is reached only through class roots with no `@component` tag. Under attribute roots such a class
- * names no component, even beside the component's own root block: `.card` next to `[data-component="card"]`.
- */
-function onlyUntaggedClass(model: Model, component: Id, node: Node): boolean {
-	const owner = model.components[component];
-	if (!owner) return false;
-	const around = new Set<Node>();
-	for (let current: Node | undefined = node; current; current = current.parent as Node | undefined)
-		around.add(current);
-	const roots = owner.rootBlocks.filter((identity) => around.has(identity.at.node));
-	return (
-		roots.length > 0 &&
-		roots.every((identity) => identity.kind === "class" && !taggedRule(model, identity.at.node, owner))
-	);
-}
-
-/**
  * Whether a block reaches its component through a class root with no `@component` tag: its own root step, or the
  * scope it sits in. Each selector of a list is its own block, so `.card:hover, [data-component="card"]:focus` keeps
  * the second and leaves out the first.
@@ -1098,13 +1175,6 @@ function throughUntaggedClass(model: Model, block: Model["blocks"][number], comp
 		return scope.rootKind === "class" && !taggedRule(model, scope.node, owner);
 	const [root] = block.path;
 	return root?.names === "root" && root.text.startsWith(".") && !taggedRule(model, root.at.node, owner);
-}
-
-/** `{ untaggedClass: true }` when a node is reached only through untagged class roots; else nothing. */
-function untaggedClassOf(model: Model, owner: Owner, node: Node): { untaggedClass?: true } {
-	return owner.kind === "component" && onlyUntaggedClass(model, owner.component, node)
-		? { untaggedClass: true }
-		: {};
 }
 
 /** A `var()` whose name a preprocessor builds, `var(--c-#{$name}-gap)`, names nothing core can read. */
@@ -1136,24 +1206,40 @@ function variableFactsOf(
 		const facts = of(owner.name);
 		facts.incomplete = [...facts.incomplete, owner.on];
 	};
+	// Under attribute roots, a selector that reaches its component only through an untagged class names no
+	// component. Each selector of a list is its own block, so it's asked per block; when two selectors give the same
+	// entry, one that names the component wins: `.card, [data-component="card"] { … }` is the Card's.
+	const untaggedBlock = (owner: Owner, block: Id): boolean => {
+		const found = model.blocks[block];
+		return (
+			owner.kind === "component" && found !== undefined && throughUntaggedClass(model, found, owner.component)
+		);
+	};
+	const reads = new Map<string, Mutable<ComponentVariableRead>>();
 	const addRead = (
+		key: string,
 		owner: Extract<Owner, { kind: "component" }>,
 		name: string,
 		fallback: string | undefined,
 		declaration: Model["declarations"][number],
+		untagged: boolean,
 	) => {
+		const found = reads.get(key);
+		if (found) {
+			if (!untagged) delete found.untaggedClass;
+			return;
+		}
+		const read: Mutable<ComponentVariableRead> = {
+			name,
+			on: owner.on,
+			property: declaration.property,
+			fallback,
+			at: locate.declaration(declaration.node),
+			...(untagged ? { untaggedClass: true as const } : {}),
+		};
+		reads.set(key, read);
 		const facts = of(owner.name);
-		facts.componentVariables = [
-			...facts.componentVariables,
-			{
-				name,
-				on: owner.on,
-				property: declaration.property,
-				fallback,
-				at: locate.declaration(declaration.node),
-				...untaggedClassOf(model, owner, declaration.node),
-			},
-		];
+		facts.componentVariables = [...facts.componentVariables, read];
 	};
 
 	// A read counts once for each written declaration, element, name and fallback: `var(--c-gap) var(--c-gap, 2px)`
@@ -1163,9 +1249,14 @@ function variableFactsOf(
 		const declaration = model.declarations[read.declaration];
 		const owner = ownerOf(model, read.element);
 		if (!declaration || owner?.kind !== "component") continue;
-		if (!once(`read ${read.element} ${declaration.written} ${read.name} ${JSON.stringify(read.fallback)}`))
-			continue;
-		addRead(owner, read.name, read.fallback, declaration);
+		addRead(
+			`${read.element} ${declaration.written} ${read.name} ${JSON.stringify(read.fallback)}`,
+			owner,
+			read.name,
+			read.fallback,
+			declaration,
+			untaggedBlock(owner, read.block),
+		);
 	}
 
 	// Core reads nothing from a value with a preprocessor's syntax in it. A name written whole in a `var()` is still
@@ -1179,9 +1270,14 @@ function variableFactsOf(
 		const named = reads.filter((read) => !builtName.test(read.name));
 		for (const read of named) {
 			if (roleOf(read.name) !== "component") continue;
-			if (!once(`read ${element} ${declaration.written} ${read.name} ${JSON.stringify(read.fallback)}`))
-				continue;
-			addRead(owner, read.name, read.fallback, declaration);
+			addRead(
+				`${element} ${declaration.written} ${read.name} ${JSON.stringify(read.fallback)}`,
+				owner,
+				read.name,
+				read.fallback,
+				declaration,
+				untaggedBlock(owner, declaration.block),
+			);
 		}
 		if (named.length < (declaration.value.match(/\bvar\(/gi) ?? []).length) {
 			markIncomplete(owner);
@@ -1203,6 +1299,12 @@ function variableFactsOf(
 			const declaration = model.declarations[id];
 			return declaration && once(`write ${variable.element} ${declaration.written}`) ? [declaration] : [];
 		});
+		/** A written declaration is untagged only when every selector that makes it is. */
+		const untaggedWritten = (written: Id) =>
+			variable.writes.every((id) => {
+				const one = model.declarations[id];
+				return one?.written !== written || untaggedBlock(owner, one.block);
+			});
 		if (variable.role === "component") {
 			if (owner.kind !== "component") continue;
 			const facts = of(owner.name);
@@ -1213,35 +1315,34 @@ function variableFactsOf(
 					on: owner.on,
 					value: declaration.value,
 					at: locate.declaration(declaration.node),
-					...untaggedClassOf(model, owner, declaration.node),
+					...(untaggedWritten(declaration.written) ? { untaggedClass: true as const } : {}),
 				})),
 			];
 			continue;
 		}
 		// A selector list makes one declaration for each selector, and each may wait for something else: one write
 		// for each set of causes, at the same place.
-		const writes: QueryWrite[] = [];
-		const throughBlock = (block: Id, component: Id) => {
-			const found = model.blocks[block];
-			return found !== undefined && throughUntaggedClass(model, found, component);
-		};
+		const writes: Mutable<QueryWrite>[] = [];
 		for (const declaration of declarations) {
-			const seenWhen = new Set<string>();
+			const byWhen = new Map<string, Mutable<QueryWrite>>();
 			for (const id of variable.writes) {
 				const one = model.declarations[id];
 				if (one?.written !== declaration.written) continue;
 				const when = causesOf(model, one.block, owner);
-				if (seenWhen.has(JSON.stringify(when))) continue;
-				seenWhen.add(JSON.stringify(when));
-				writes.push({
+				const untagged = untaggedBlock(owner, one.block);
+				const found = byWhen.get(JSON.stringify(when));
+				if (found) {
+					if (!untagged) delete found.untaggedClass;
+					continue;
+				}
+				const write: Mutable<QueryWrite> = {
 					value: queryValueOf(model, one),
 					when,
 					at: locate.declaration(declaration.node),
-					// Each selector of a list is asked on its own: `.card:hover, [data-component="card"]:focus`.
-					...(owner.kind === "component" && throughBlock(one.block, owner.component)
-						? { untaggedClass: true as const }
-						: {}),
-				});
+					...(untagged ? { untaggedClass: true as const } : {}),
+				};
+				byWhen.set(JSON.stringify(when), write);
+				writes.push(write);
 			}
 		}
 		const query = { name: variable.name, on: owner.on, writes };
@@ -1252,6 +1353,7 @@ function variableFactsOf(
 		}
 	}
 
+	const styleQueries = new Map<string, Mutable<StyleQueryFacts>>();
 	for (const read of model.reads) {
 		if (read.via !== "style-query" || read.role !== "query") continue;
 		const owner = ownerOf(model, read.element);
@@ -1261,18 +1363,23 @@ function variableFactsOf(
 			for (const asked of query.styleQueries) {
 				if (asked.name !== read.name) continue;
 				const at = locate.position({ node: query.node, index: 0, endIndex: query.node.params.length });
-				if (!once(`query ${read.element} ${at.line}:${at.column} ${asked.name} ${asked.value}`)) continue;
+				const key = `${read.element} ${at.line}:${at.column} ${asked.name} ${asked.value}`;
+				const untagged = untaggedBlock(owner, read.block);
+				const found = styleQueries.get(key);
+				if (found) {
+					if (!untagged) delete found.untaggedClass;
+					continue;
+				}
+				const one: Mutable<StyleQueryFacts> = {
+					name: asked.name,
+					value: asked.value,
+					by: owner.on,
+					at,
+					...(untagged ? { untaggedClass: true as const } : {}),
+				};
+				styleQueries.set(key, one);
 				const facts = of(owner.name);
-				facts.styleQueries = [
-					...facts.styleQueries,
-					{
-						name: asked.name,
-						value: asked.value,
-						by: owner.on,
-						at,
-						...untaggedClassOf(model, owner, block.node),
-					},
-				];
+				facts.styleQueries = [...facts.styleQueries, one];
 			}
 		}
 	}
@@ -1353,8 +1460,12 @@ function isPseudoElement(value: string): boolean {
  * makes a class a component under attribute roots.
  */
 function taggedRule(model: Model, rule: Position["node"], component: Model["components"][number]): boolean {
-	const before = rule.prev();
-	if (before?.type !== "comment" || component.nameFrom !== "tag") return false;
+	if (component.nameFrom !== "tag") return false;
+	// An ordinary comment between the tag and the rule is skipped, as core skips it: a `stylelint-disable` line.
+	let before = rule.prev();
+	while (before?.type === "comment" && !model.docComments.some((comment) => comment.node === before))
+		before = before.prev();
+	if (before?.type !== "comment") return false;
 	const doc = model.docComments.find((comment) => comment.node === before);
 	return doc?.componentName !== undefined && doc.componentName === component.name;
 }

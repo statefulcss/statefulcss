@@ -1,0 +1,4 @@
+.card,
+[data-component="card"] {
+	--q-size: wide;
+}

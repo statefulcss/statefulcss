@@ -37,6 +37,8 @@ describe("component-variable-owners", () => {
 		["c-two-components-in-one-file", ["a.css:2:2 a.css:6:2"]],
 		// A SCSS fallback doesn't hide the name written whole before it.
 		["c-scss-fallback", ["tab-list.scss:2:2 tab.scss:3:2"]],
+		// An ordinary comment between the tag and the class doesn't hide the tag.
+		["c-tag-above-comment", ["a.css:4:2 b.css:2:2"]],
 	])("reports %s", async (fixture, expected) => {
 		expect(await findingsIn(fixture, componentVariableOwners)).toEqual(expected);
 	});
@@ -54,6 +56,8 @@ describe("component-variable-owners", () => {
 		"c-untagged-class-beside-root",
 		// What :global() selects belongs to no component.
 		"c-global-selection",
+		// Nor does a scope whose root is an untagged class.
+		"c-untagged-class-scope",
 	])("doesn't report %s", async (fixture) => {
 		expect(await findingsIn(fixture, componentVariableOwners)).toEqual([]);
 	});
@@ -86,6 +90,8 @@ describe("query-variable-owners", () => {
 		["q-component-and-global", ["page.css:2:2 tabs.css:2:2"]],
 		// Every file a global element writes it in is named, the first owner's too.
 		["q-global-files-first", ["a.css:2:2 b.css:2:2 c.css:2:2"]],
+		// An untagged class first in a list doesn't hide the component after it.
+		["q-untagged-class-first-in-list", ["a.css:2:2 b.css:2:2"]],
 	])("reports %s", async (fixture, expected) => {
 		expect(await findingsIn(fixture, queryVariableOwners)).toEqual(expected);
 	});

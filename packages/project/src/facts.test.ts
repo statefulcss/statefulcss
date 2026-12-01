@@ -295,6 +295,17 @@ describe("factsOf, attributes and pseudo-states", () => {
 		}
 	});
 
+	it("keeps what a selector asks on the way to :global()", async () => {
+		const text = [
+			"<style>",
+			'[data-component="card"] { &[data-ready]:hover > [data-part="item"] > :global(p) { color: red; } }',
+			"</style>",
+		].join("\n");
+		const [card] = (await read("Card.astro", text)).components;
+		expect(card?.attributes.map((one) => [one.on, one.name])).toEqual([[{ kind: "root" }, "data-ready"]]);
+		expect(card?.pseudoStates.map((one) => [one.on, one.text])).toEqual([[{ kind: "root" }, ":hover"]]);
+	});
+
 	it("leaves out what an untagged class asks about under attribute roots", async () => {
 		const [card] = (
 			await read(
@@ -406,6 +417,18 @@ describe("factsOf, containers and tokens", () => {
 			await containers("aside { container-type: var(--kind); container-type: size; container-name: first; }"),
 		).toEqual([["first", undefined]]);
 		expect(await containers("main { container-name: my\\ box; }")).toEqual([["my\\ box", undefined]]);
+	});
+
+	it("keeps an escaped slash and a no-break space inside a name, and leaves an inherited type unknown", async () => {
+		const containers = async (css: string) =>
+			(await read("x.css", css)).containers.map((one) => [one.name, one.type]);
+		expect(await containers("main { container-name: my\\/box; container-type: size; }")).toEqual([
+			["my\\/box", "size"],
+		]);
+		expect(await containers("main { container-name: foo\u00a0bar; }")).toEqual([["foo\u00a0bar", undefined]]);
+		expect(await containers("main { container-name: layout; container-type: inherit; }")).toEqual([
+			["layout", undefined],
+		]);
 	});
 
 	it("names no container with a CSS-wide keyword", async () => {
@@ -662,6 +685,8 @@ describe("factsOf, what writes a query variable", () => {
 					text: "yes",
 					when: [expect.objectContaining({ on: { kind: "root" }, text: ":hover" })],
 				},
+				// Nothing writes it when the root isn't hovered: what it holds then isn't known.
+				{ kind: "unread", text: "var(--_x)", when: [] },
 			],
 		});
 		const values = async (css: string) => {
@@ -676,6 +701,74 @@ describe("factsOf, what writes a query variable", () => {
 		]);
 		expect(await values("--_café: yes; --q-card-x: var(--_café);")).toEqual([["literal", "yes"]]);
 		expect(await values("--q-card-x: \u00a0ok\u00a0;")).toEqual({ kind: "unread", text: "\u00a0ok\u00a0" });
+	});
+
+	it("never gives a value the CSS doesn't settle", async () => {
+		const values = async (css: string, file = "x.css") => {
+			const [one] = await writesOf(css, file);
+			return one?.value.kind === "private"
+				? one.value.values.map((value) => [value.kind, value.text, value.when.length])
+				: one?.value;
+		};
+		const R = '[data-component="card"]';
+		const P = '[data-part="item"]';
+		// A keyword every property takes says the value comes from elsewhere.
+		expect(await values(`${R} { --q-card-x: inherit; }`)).toEqual({ kind: "unread", text: "inherit" });
+		expect(await values(`${R} { --_v: wide; ${P} { --_v: inherit; --q-card-x: var(--_v); } }`)).toEqual([
+			["unread", "inherit", 0],
+		]);
+		// A part's override in a state: otherwise the part inherits what the root has.
+		expect(
+			await values(`${R} { --_v: base; ${P} { &[data-special] { --_v: special; } --q-card-x: var(--_v); } }`),
+		).toEqual([
+			["literal", "special", 1],
+			["unread", "var(--_v)", 0],
+		]);
+		// An untagged class's write is no component's under attribute roots.
+		expect(await values(`.card { --_a: wide; } ${R} { --q-card-x: var(--_a); }`)).toEqual([
+			["unread", "var(--_a)", 0],
+		]);
+		// An `@include` beside the private may write it.
+		expect(
+			await values(`${R} { --_v: narrow; @include wider; --q-card-x: var(--_v); }`, "card.scss"),
+		).toEqual([
+			["literal", "narrow", 0],
+			["unread", "@include", 0],
+		]);
+	});
+
+	it("reads a global private on every global element, a theme included", async () => {
+		const [write] = await writesOf(
+			':root { --_a: day; --q-page: var(--_a); } :root[data-theme="night"] { --_a: night; }',
+		);
+		expect(
+			write?.value.kind === "private" &&
+				write.value.values.map((value) => [
+					value.text,
+					value.when.map((cause) => ("text" in cause ? cause.text : "")),
+				]),
+		).toEqual([
+			["day", []],
+			["night", [':root[data-theme="night"]']],
+		]);
+	});
+
+	it("makes what nothing can watch an unknown cause", async () => {
+		const R = '[data-component="card"]';
+		const kinds = async (css: string) =>
+			(await writesOf(css))[0]?.when.map((cause) => [cause.kind, "text" in cause ? cause.text : ""]);
+		expect(await kinds(`${R} { dialog & { --q-card-x: on; } }`)).toEqual([["unknown", "dialog"]]);
+		expect(
+			await kinds(`${R} {} @scope (${R}) to ([data-frozen]) { [data-part="item"] { --q-card-x: on; } }`),
+		).toEqual([["unknown", "@scope (" + R + ") to ([data-frozen])"]]);
+		expect(await kinds(`${R}:has(+ [aria-expanded=true]) { --q-card-x: on; }`)).toEqual([
+			["unknown", ":has(+ [aria-expanded=true])"],
+		]);
+		expect(await kinds(`${R} { @container anchored(fallback: none) { --q-card-x: on; } }`)).toEqual([
+			["unknown", "@container anchored(fallback: none)"],
+		]);
+		const [hasClass] = await writesOf(`${R}:has(.selected) { --q-card-x: on; }`);
+		expect(hasClass?.when[0]).toMatchObject({ kind: "selector", attributes: ["class"], has: true });
 	});
 
 	it("marks only the untagged class's selector of a list", async () => {

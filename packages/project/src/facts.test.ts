@@ -455,6 +455,167 @@ describe("factsOf, containers and tokens", () => {
 	});
 });
 
+describe("factsOf, what writes a query variable", () => {
+	const writesOf = async (css: string, file = "x.css") => {
+		const facts = await read(file, css);
+		return (facts.components[0]?.queryVariables ?? facts.globalQueryVariables).flatMap((variable) =>
+			variable.writes.map((write) => ({ value: write.value, when: write.when, line: write.at.line })),
+		);
+	};
+	const root = { kind: "root" } as const;
+
+	it("reads the design's example: a private's values and each write's container", async () => {
+		const css = [
+			'[data-component="page-columns"] {',
+			"  --_medium-outline: visible;",
+			"  &[data-sidebar] { --_medium-outline: hidden; }",
+			"  @container page-columns (inline-size >= 54rem) { --q-page-columns-outline: var(--_medium-outline); }",
+			"  @container page-columns (inline-size >= 72rem) { --q-page-columns-outline: visible; }",
+			"}",
+		].join("\n");
+		expect(await writesOf(css)).toEqual([
+			{
+				value: {
+					kind: "private",
+					name: "--_medium-outline",
+					values: [
+						{ text: "visible", when: [] },
+						{
+							text: "hidden",
+							when: [
+								{
+									kind: "selector",
+									on: root,
+									text: "[data-sidebar]",
+									attributes: ["data-sidebar"],
+									pseudoClasses: [],
+									has: false,
+								},
+							],
+						},
+					],
+				},
+				when: [{ kind: "container", name: "page-columns", params: "(inline-size >= 54rem)" }],
+				line: 4,
+			},
+			{
+				value: { kind: "literal", text: "visible" },
+				when: [{ kind: "container", name: "page-columns", params: "(inline-size >= 72rem)" }],
+				line: 5,
+			},
+		]);
+	});
+
+	it("lists the at-rules around a write, outermost first, then its selector's conditions", async () => {
+		const css = [
+			'[data-component="tabs"] {',
+			"  @media (width >= 40rem) { @supports (display: grid) { &:hover:not(:disabled) { --q-tabs-x: a; } } }",
+			'  [data-dir="rtl"] &:has([data-part="input"]:checked) { --q-tabs-x: b; }',
+			"  @starting-style { --q-tabs-x: c; }",
+			"}",
+		].join("\n");
+		const [first, second, third] = await writesOf(css);
+		expect(
+			first?.when.map((cause) => [
+				cause.kind,
+				"params" in cause ? cause.params : "text" in cause ? cause.text : "",
+			]),
+		).toEqual([
+			["media", "(width >= 40rem)"],
+			["supports", "(display: grid)"],
+			["selector", ":hover"],
+			["selector", ":not(:disabled)"],
+		]);
+		expect(second?.when).toEqual([
+			{
+				kind: "selector",
+				on: "context",
+				text: '[data-dir="rtl"]',
+				attributes: ["data-dir"],
+				pseudoClasses: [],
+				has: false,
+			},
+			{
+				kind: "selector",
+				on: root,
+				text: ':has([data-part="input"]:checked)',
+				attributes: ["data-part"],
+				pseudoClasses: [":checked"],
+				has: true,
+			},
+		]);
+		expect(third?.when).toEqual([{ kind: "starting-style" }]);
+	});
+
+	it("reads style queries, and makes a query with `or` one unknown cause", async () => {
+		const css = [
+			'[data-component="tab"] {',
+			"  @container not style(--q-tabs-blocked: true) { --q-tab-x: a; }",
+			"  @container style(--q-tabs-blocked: true) or style(--q-y) { --q-tab-x: b; }",
+			"  @container card (width > 1px) and style(--q-z) { --q-tab-x: c; }",
+			"}",
+		].join("\n");
+		expect((await writesOf(css)).map((write) => write.when)).toEqual([
+			[{ kind: "style-query", name: "--q-tabs-blocked", value: "true", negated: true }],
+			[{ kind: "unknown", text: "@container style(--q-tabs-blocked: true) or style(--q-y)" }],
+			[
+				{ kind: "container", name: "card", params: "(width > 1px) and style(--q-z)" },
+				{ kind: "style-query", name: "--q-z", value: undefined, negated: false },
+			],
+		]);
+	});
+
+	it("reads a value as a literal, a private followed through another, or unread", async () => {
+		const css = [
+			'[data-component="card"] {',
+			"  --_b: wide;",
+			"  &[data-compact] { --_b: narrow; }",
+			"  --_a: var(--_b);",
+			"  --q-card-a: var(--_a);",
+			"  &:hover { --q-card-a: calc(1px + 2px); }",
+			"  &:focus { --q-card-a: var(--_a, x); }",
+			"}",
+		].join("\n");
+		const [a, b, c] = await writesOf(css);
+		expect(a?.value).toEqual({
+			kind: "private",
+			name: "--_a",
+			values: [
+				{ text: "wide", when: [] },
+				{ text: "narrow", when: [expect.objectContaining({ text: "[data-compact]" })] },
+			],
+		});
+		expect(b?.value).toEqual({ kind: "unread", text: "calc(1px + 2px)" });
+		expect(c?.value).toEqual({ kind: "unread", text: "var(--_a, x)" });
+		expect((await writesOf('[data-component="card"] { --q-card-a: #{$x}; }', "card.scss"))[0]?.value).toEqual(
+			{ kind: "unread", text: "#{$x}" },
+		);
+	});
+
+	it("gives each selector of a list its own write, at the same place", async () => {
+		const writes = await writesOf(
+			'[data-component="card"]:hover, [data-component="card"]:focus { --q-card-a: on; }',
+		);
+		expect(
+			writes.map((write) => [write.line, write.when.map((cause) => ("text" in cause ? cause.text : ""))]),
+		).toEqual([
+			[1, [":hover"]],
+			[1, [":focus"]],
+		]);
+	});
+
+	it("reads a global element's writes the same way", async () => {
+		const writes = await writesOf("@media (width >= 40rem) { :root { --q-page-wide: true; } }");
+		expect(writes).toEqual([
+			{
+				value: { kind: "literal", text: "true" },
+				when: [{ kind: "media", params: "(width >= 40rem)" }],
+				line: 1,
+			},
+		]);
+	});
+});
+
 describe("factsOf, variables", () => {
 	const short = (at: Location) => `${at.line}:${at.column}`;
 

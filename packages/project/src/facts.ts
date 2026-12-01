@@ -233,12 +233,66 @@ export interface QueryVariableFacts {
 	/** The root, as a rule. */
 	readonly on: ElementRef;
 	/** Every declaration of it, in the file's order. */
-	readonly writes: readonly {
-		readonly at: Location;
-		/** Set when it's reached only through a class root with no `@component` tag. */
-		readonly untaggedClass?: true;
-	}[];
+	readonly writes: readonly QueryWrite[];
 }
+
+export interface QueryWrite {
+	readonly value: QueryValue;
+	/** What must hold for this write to apply, all of them together: the at-rules around it, then its selector's conditions. Empty for the default. */
+	readonly when: readonly Cause[];
+	/** The declaration. */
+	readonly at: Location;
+	/** Set when it's reached only through a class root with no `@component` tag. */
+	readonly untaggedClass?: true;
+}
+
+export type QueryValue =
+	/** A plain word: `visible`, `true`. */
+	| { readonly kind: "literal"; readonly text: string }
+	/**
+	 * `var(--_medium-outline)` and nothing else. `values` lists every value that private can have where it's read,
+	 * each with its own causes. A private that reads another private the same way is followed too.
+	 */
+	| {
+			readonly kind: "private";
+			readonly name: string;
+			readonly values: readonly { readonly text: string; readonly when: readonly Cause[] }[];
+	  }
+	/** Anything else: a token, `calc()`, a fallback, a preprocessor's syntax. The value isn't known, and nothing guesses it. */
+	| { readonly kind: "unread"; readonly text: string };
+
+/** One thing a write waits for. Each kind is something JavaScript can watch, or says that it can't. */
+export type Cause =
+	/** `@media (width >= 54rem)`. Watch with `matchMedia`. */
+	| { readonly kind: "media"; readonly params: string }
+	/** `@container page-columns (inline-size >= 54rem)`. Watch the size of the nearest container with that name. */
+	| { readonly kind: "container"; readonly name: string | undefined; readonly params: string }
+	/** `@container style(--q-other: x)`. It follows another query variable. */
+	| {
+			readonly kind: "style-query";
+			readonly name: string;
+			readonly value: string | undefined;
+			readonly negated: boolean;
+	  }
+	/** A condition in the selector: `[data-sidebar]`, `:not(:disabled)`, `:has(…)`. */
+	| {
+			readonly kind: "selector";
+			/** The element it's written on; `context` for what comes before the root. */
+			readonly on: ElementRef | "context";
+			/** Normalized, as core writes it. */
+			readonly text: string;
+			/** Every attribute it reads, inside `:not()`, `:is()` and `:has()` too. These can be watched. */
+			readonly attributes: readonly string[];
+			/** `:hover`, `:disabled`. No observer exists for these. */
+			readonly pseudoClasses: readonly string[];
+			/** It looks at descendants, so watching it needs the subtree. */
+			readonly has: boolean;
+	  }
+	/** `@supports`. It never changes while the page runs. */
+	| { readonly kind: "supports"; readonly params: string }
+	| { readonly kind: "starting-style" }
+	/** A condition core couldn't classify, or an `@container` whose `or` makes it no single cause. */
+	| { readonly kind: "unknown"; readonly text: string };
 
 export interface StyleQueryFacts {
 	readonly name: string;
@@ -664,6 +718,143 @@ function tokensOf(model: Model, locate: ReturnType<typeof locator>): TokenFacts[
 	return tokens.sort((a, b) => byPlace(a.at, b.at));
 }
 
+/** The causes a block waits for: the at-rules around it, outermost first, then its selector's conditions. */
+function causesOf(model: Model, blockId: Id, owner: Owner): Cause[] {
+	const block = model.blocks[blockId];
+	if (!block) return [];
+	const causes: Cause[] = [];
+	for (const query of block.queries) causes.push(...queryCauses(query));
+	for (const condition of block.conditions) {
+		if (condition.kind === "unknown") {
+			causes.push({ kind: "unknown", text: condition.text });
+			continue;
+		}
+		const on = condition.on === "context" ? "context" : conditionElement(model, block, condition, owner);
+		causes.push({
+			kind: "selector",
+			on: on ?? "context",
+			text: condition.text,
+			...selectorParts(condition.text),
+		});
+	}
+	return causes;
+}
+
+function queryCauses(query: Model["blocks"][number]["queries"][number]): Cause[] {
+	const params = query.params.trim();
+	switch (query.name) {
+		case "media":
+			return [{ kind: "media", params }];
+		case "supports":
+			return [{ kind: "supports", params }];
+		case "starting-style":
+			return [{ kind: "starting-style" }];
+		case "container": {
+			// With `or`, or an `and` under a `not`, no one style query holds for sure: the whole query is one cause no
+			// observer can follow.
+			if (query.styleQueries.some((one) => one.optional))
+				return [{ kind: "unknown", text: `@container ${params}` }];
+			const named = /^(?!not\b|style\b|scroll-state\b)(-?[A-Za-z_][\w-]*)\s*(.*)$/s.exec(params);
+			const name = named?.[1];
+			const condition = (named ? named[2] : params) ?? "";
+			const causes: Cause[] = [];
+			// What's left once the style queries are taken out asks about the container's size.
+			const size = condition
+				.replace(/(?:\bnot\s+)?style\((?:[^()]|\([^()]*\))*\)/gi, "")
+				.replace(/\b(?:and)\b/gi, "")
+				.trim();
+			if (size !== "") causes.push({ kind: "container", name, params: condition.trim() });
+			for (const asked of query.styleQueries)
+				causes.push({ kind: "style-query", name: asked.name, value: asked.value, negated: asked.negated });
+			return causes;
+		}
+	}
+}
+
+/** The attributes and pseudo-classes a condition's text reads, and whether it holds a `:has()`. */
+function selectorParts(text: string): { attributes: string[]; pseudoClasses: string[]; has: boolean } {
+	const attributes = new Set<string>();
+	const pseudoClasses = new Set<string>();
+	let has = false;
+	try {
+		parser((selectors) => {
+			selectors.walk((node) => {
+				if (node.type === "attribute") attributes.add(node.attribute.toLowerCase());
+				if (node.type !== "pseudo") return;
+				const name = node.value.toLowerCase();
+				if (name === ":has") has = true;
+				if (!isPseudoElement(name) && !/^:(?:not|is|where|has|matches|-webkit-any|-moz-any)$/.test(name))
+					pseudoClasses.add(name);
+			});
+		}).processSync(text);
+	} catch {
+		// A condition the parser can't read reads nothing it can name.
+	}
+	return { attributes: [...attributes], pseudoClasses: [...pseudoClasses], has };
+}
+
+/** A plain word: no space, no function, no quotes, no preprocessor's syntax. */
+const literal = /^[\w.%+-]+$/;
+
+/**
+ * What a query variable's declaration writes. `var(--_x)` alone is a private: its values are every write of the
+ * private it reaches, each with the causes of its own block, a private that reads another private followed too.
+ */
+function queryValueOf(model: Model, declaration: Model["declarations"][number], owner: Owner): QueryValue {
+	const text = declaration.value.trim();
+	if (!declaration.valueUnread && literal.test(text)) return { kind: "literal", text };
+	const name = privateRead(text);
+	if (!declaration.valueUnread && name !== undefined) {
+		const read = declaration.reads.map((id) => model.reads[id]).find((one) => one?.name === name);
+		return { kind: "private", name, values: privateValues(model, read?.source, owner, new Set()) };
+	}
+	return { kind: "unread", text };
+}
+
+/** The private's name when the value is `var(--_x)` and nothing else, no fallback. */
+function privateRead(value: string): string | undefined {
+	return /^var\(\s*(--_[\w-]+)\s*\)$/i.exec(value)?.[1];
+}
+
+function privateValues(
+	model: Model,
+	source: Id | undefined,
+	owner: Owner,
+	visiting: Set<Id>,
+): { text: string; when: Cause[] }[] {
+	const variable = source === undefined ? undefined : model.variables[source];
+	if (!variable || source === undefined || visiting.has(source)) return [];
+	visiting.add(source);
+	const values: { text: string; when: Cause[] }[] = [];
+	const seen = new Set<string>();
+	for (const id of variable.writes) {
+		const declaration = model.declarations[id];
+		if (!declaration) continue;
+		const when = causesOf(model, declaration.block, owner);
+		const text = declaration.value.trim();
+		const inner = declaration.valueUnread ? undefined : privateRead(text);
+		const read =
+			inner === undefined
+				? undefined
+				: declaration.reads.map((one) => model.reads[one]).find((one) => one?.name === inner);
+		const found =
+			inner !== undefined && read?.source !== undefined
+				? privateValues(model, read.source, owner, visiting).map((value) => ({
+						text: value.text,
+						when: [...when, ...value.when],
+					}))
+				: [{ text, when }];
+		for (const value of found) {
+			const key = JSON.stringify(value);
+			if (seen.has(key)) continue;
+			seen.add(key);
+			values.push(value);
+		}
+	}
+	visiting.delete(source);
+	return values;
+}
+
 const noPlace: Location = { file: "", line: 0, column: 0, endLine: 0, endColumn: 0 };
 
 /** The element a condition is written on, or undefined for what comes before the root. */
@@ -671,7 +862,7 @@ function conditionElement(
 	model: Model,
 	block: Model["blocks"][number],
 	condition: Condition,
-	owner: Extract<Owner, { kind: "component" }>,
+	owner: Owner,
 ): ElementRef | undefined {
 	const subject = owner.on;
 	switch (condition.on) {
@@ -689,6 +880,7 @@ function conditionElement(
 			if (step.names === "root") return { kind: "root" };
 			if ((step.names === "part" || step.names === "slot") && step.name !== undefined)
 				return { kind: step.names, name: step.name };
+			if (owner.kind !== "component") return { kind: "other", key: step.text };
 			// Content on the way is keyed as core keys it when it's the subject: the root, then the path to it.
 			const root = model.elements[model.components[owner.component]?.root ?? -1]?.key ?? "";
 			const selector = block.path
@@ -903,14 +1095,26 @@ function variableFactsOf(
 			];
 			continue;
 		}
-		const query = {
-			name: variable.name,
-			on: owner.on,
-			writes: declarations.map((declaration) => ({
-				at: locate.declaration(declaration.node),
-				...untaggedClassOf(model, owner, declaration.node),
-			})),
-		};
+		// A selector list makes one declaration for each selector, and each may wait for something else: one write
+		// for each set of causes, at the same place.
+		const writes: QueryWrite[] = [];
+		for (const declaration of declarations) {
+			const seenWhen = new Set<string>();
+			for (const id of variable.writes) {
+				const one = model.declarations[id];
+				if (one?.written !== declaration.written) continue;
+				const when = causesOf(model, one.block, owner);
+				if (seenWhen.has(JSON.stringify(when))) continue;
+				seenWhen.add(JSON.stringify(when));
+				writes.push({
+					value: queryValueOf(model, one, owner),
+					when,
+					at: locate.declaration(declaration.node),
+					...untaggedClassOf(model, owner, declaration.node),
+				});
+			}
+		}
+		const query = { name: variable.name, on: owner.on, writes };
 		if (owner.kind === "global") globalQueryVariables.push(query);
 		else {
 			const facts = of(owner.name);

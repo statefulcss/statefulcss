@@ -4,6 +4,7 @@ export { checkQueryVariableOwners, queryVariableOwners } from "./checks/query-va
 export type { Finding } from "./checks/finding.js";
 export {
 	type AttributeFacts,
+	type Cause,
 	type ComponentFacts,
 	type ComponentVariableRead,
 	type ComponentVariableWrite,
@@ -21,7 +22,9 @@ export {
 	type NotRead,
 	type PartFacts,
 	type PseudoStateFacts,
+	type QueryValue,
 	type QueryVariableFacts,
+	type QueryWrite,
 	type StyleQueryFacts,
 } from "./facts.js";
 export { listFiles } from "./files.js";

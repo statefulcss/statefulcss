@@ -364,7 +364,7 @@ function stateFactsOf(model: Model, locate: ReturnType<typeof locator>): Map<str
 	for (const block of model.blocks) {
 		const owner = ownerOf(model, block.element);
 		if (owner?.kind !== "component") continue;
-		if (model.settings.componentRoot === "attribute" && onlyUntaggedClass(model, owner.component, block.node))
+		if (model.settings.componentRoot === "attribute" && throughUntaggedClass(model, block, owner.component))
 			continue;
 		let facts = byComponent.get(owner.name);
 		if (!facts) byComponent.set(owner.name, (facts = { attributes: new Map(), states: new Map() }));
@@ -379,7 +379,8 @@ function stateFactsOf(model: Model, locate: ReturnType<typeof locator>): Map<str
 			);
 		const visit = (condition: Condition, on: ElementRef): void => {
 			const at = locate.position(condition.at);
-			if (condition.has) {
+			// A `:has()` with a list is one condition with a `:has()` for each selector inside: it's still one state.
+			if (condition.has || /^:has\(/i.test(condition.text)) {
 				if (condition.kind === "state") addState(condition, on, at);
 				return;
 			}
@@ -395,6 +396,8 @@ function stateFactsOf(model: Model, locate: ReturnType<typeof locator>): Map<str
 					() => ({ on, name: attribute.name, kind, presence: false, values: [], open: false, at: [] }),
 					at,
 				);
+				// Core reads `[data-x]` as a state where `[data-x="a"]` is a variant: one use as a state makes it one.
+				if (kind === "state") entry.kind = "state";
 				if (attribute.operator === undefined) entry.presence = true;
 				else if (attribute.operator === "=" && attribute.value !== undefined) {
 					if (!entry.values.includes(attribute.value)) entry.values.push(attribute.value);
@@ -405,7 +408,7 @@ function stateFactsOf(model: Model, locate: ReturnType<typeof locator>): Map<str
 		};
 
 		for (const condition of block.conditions) {
-			const on = conditionElement(model, block, condition, owner.on);
+			const on = conditionElement(model, block, condition, owner);
 			if (on) visit(condition, on);
 		}
 	}
@@ -428,8 +431,9 @@ function conditionElement(
 	model: Model,
 	block: Model["blocks"][number],
 	condition: Condition,
-	subject: ElementRef,
+	owner: Extract<Owner, { kind: "component" }>,
 ): ElementRef | undefined {
+	const subject = owner.on;
 	switch (condition.on) {
 		case "subject":
 			return subject;
@@ -445,7 +449,13 @@ function conditionElement(
 			if (step.names === "root") return { kind: "root" };
 			if ((step.names === "part" || step.names === "slot") && step.name !== undefined)
 				return { kind: step.names, name: step.name };
-			return { kind: "other", key: step.text };
+			// Content on the way is keyed as core keys it when it's the subject: the root, then the path to it.
+			const root = model.elements[model.components[owner.component]?.root ?? -1]?.key ?? "";
+			const selector = block.path
+				.slice(1, (condition.step ?? 0) + 1)
+				.map((one) => (one.combinator === ">" ? `> ${one.text}` : one.text))
+				.join(" ");
+			return { kind: "other", key: `${root} ${selector}` };
 		}
 		default:
 			return undefined;
@@ -518,6 +528,21 @@ function onlyUntaggedClass(model: Model, component: Id, node: Node): boolean {
 		roots.length > 0 &&
 		roots.every((identity) => identity.kind === "class" && !taggedRule(model, identity.at.node, owner))
 	);
+}
+
+/**
+ * Whether a block reaches its component through a class root with no `@component` tag: its own root step, or the
+ * scope it sits in. Each selector of a list is its own block, so `.card:hover, [data-component="card"]:focus` keeps
+ * the second and leaves out the first.
+ */
+function throughUntaggedClass(model: Model, block: Model["blocks"][number], component: Id): boolean {
+	const owner = model.components[component];
+	if (!owner) return false;
+	const scope = block.scope === undefined ? undefined : model.scopes[block.scope];
+	if (scope?.component === component)
+		return scope.rootKind === "class" && !taggedRule(model, scope.node, owner);
+	const [root] = block.path;
+	return root?.names === "root" && root.text.startsWith(".") && !taggedRule(model, root.at.node, owner);
 }
 
 /** `{ untaggedClass: true }` when a node is reached only through untagged class roots; else nothing. */

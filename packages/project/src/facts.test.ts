@@ -262,6 +262,39 @@ describe("factsOf, attributes and pseudo-states", () => {
 		]);
 	});
 
+	it("reads a :has() with a list as one state", async () => {
+		const [card] = (
+			await read("card.css", '[data-component="card"]:has(> :checked, > :disabled) { gap: 0; }')
+		).components;
+		expect(card?.pseudoStates.map((one) => [one.text, one.at[0]?.column])).toEqual([
+			[":has(> :checked, > :disabled)", 24],
+		]);
+	});
+
+	it("keys content on the way as it's keyed when it's the subject", async () => {
+		const R = '[data-component="card"]';
+		const [card] = (
+			await read(
+				"card.css",
+				`${R} p[data-x]:hover { gap: 0; }\n${R} p[data-x]:hover > [data-part="b"] { gap: 0; }`,
+			)
+		).components;
+		expect(card?.attributes.map((one) => [one.on, one.at.length])).toEqual([
+			[{ kind: "other", key: `${R} p` }, 2],
+		]);
+		expect(card?.pseudoStates.map((one) => [one.on, one.at.length])).toEqual([
+			[{ kind: "other", key: `${R} p` }, 2],
+		]);
+	});
+
+	it("gives an attribute one kind, whatever order its uses come in", async () => {
+		const R = '[data-component="card"]';
+		for (const text of [`${R}[data-x=a] {}\n${R}[data-x] {}`, `${R}[data-x] {}\n${R}[data-x=a] {}`]) {
+			const [card] = (await read("card.css", text)).components;
+			expect(card?.attributes.map((one) => one.kind)).toEqual(["state"]);
+		}
+	});
+
 	it("leaves out what an untagged class asks about under attribute roots", async () => {
 		const [card] = (
 			await read(
@@ -271,6 +304,17 @@ describe("factsOf, attributes and pseudo-states", () => {
 		).components;
 		expect(card?.attributes).toEqual([]);
 		expect(card?.pseudoStates.map((one) => one.text)).toEqual([":hover"]);
+	});
+
+	it("leaves out an untagged class's selector in a list, and in a scope", async () => {
+		const [listed] = (
+			await read("card.css", '.card[data-bad]:checked, [data-component="card"][data-good]:hover { gap: 0; }')
+		).components;
+		expect(listed?.attributes.map((one) => one.name)).toEqual(["data-good"]);
+		expect(listed?.pseudoStates.map((one) => one.text)).toEqual([":hover"]);
+		const [scoped] = (await read("card.css", "@scope (.card) { :scope[data-x]:hover { gap: 0; } }"))
+			.components;
+		expect([scoped?.attributes, scoped?.pseudoStates]).toEqual([[], []]);
 	});
 });
 

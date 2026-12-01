@@ -47,12 +47,20 @@ export interface ProjectGraph {
 		readonly readers: readonly Use[];
 		readonly writers: readonly Use[];
 	}[];
-	/** Every `--q-*` name, by name, with who writes it and who asks about it with a style query. */
+	/**
+	 * Every `--q-*` name, by name, with who writes it, who asks about it with a style query, and whose doc comment
+	 * lists it under `@queries`.
+	 */
 	readonly queryVariables: readonly {
 		readonly name: string;
 		readonly writers: readonly Use[];
 		readonly readers: readonly Use[];
+		readonly listedBy: readonly Use[];
 	}[];
+	/** Every container name, by name, with who declares it: a component, or a global element. */
+	readonly containers: readonly { readonly name: string; readonly declaredBy: readonly Use[] }[];
+	/** Every `--t-*` name, by name, with every place a global element declares it, in any theme. */
+	readonly tokens: readonly { readonly name: string; readonly declaredAt: readonly Location[] }[];
 }
 
 export function joinGraph(folder: string, settings: Settings, unsorted: readonly FileFacts[]): ProjectGraph {
@@ -80,7 +88,9 @@ export function joinGraph(folder: string, settings: Settings, unsorted: readonly
 			};
 		});
 	const componentVariables = new Index(["readers", "writers"]);
-	const queryVariables = new Index(["writers", "readers"]);
+	const queryVariables = new Index(["writers", "readers", "listedBy"]);
+	const containers = new Index(["declaredBy"]);
+	const tokens = new Map<string, Location[]>();
 	// Under attribute roots, a class with no `@component` tag names no component: what it reads and writes is no one's.
 	const named = (use: { untaggedClass?: true }) =>
 		!(use.untaggedClass && settings.componentRoot === "attribute");
@@ -96,7 +106,31 @@ export function joinGraph(folder: string, settings: Settings, unsorted: readonly
 					queryVariables.add(variable.name, "writers", ref, write.at);
 			for (const query of component.styleQueries.filter(named))
 				queryVariables.add(query.name, "readers", ref, query.at);
+			if (component.doc && named(component.doc))
+				// The index holds `--q-*` names only; another name listed there is still in the doc.
+				for (const name of component.doc.queries.filter((one) => one.startsWith("--q-")))
+					queryVariables.add(name, "listedBy", ref, component.doc.at);
 		});
+		for (const container of facts.containers) {
+			const index = facts.components.findIndex((component) => component.name === container.component);
+			containers.add(
+				container.name,
+				"declaredBy",
+				index === -1 ? undefined : { file: facts.path, index },
+				container.at,
+			);
+		}
+		// One declaration for two themes is one place.
+		for (const token of facts.tokens) {
+			const places = tokens.get(token.name) ?? [];
+			if (
+				!places.some(
+					(at) => at.file === token.at.file && at.line === token.at.line && at.column === token.at.column,
+				)
+			)
+				places.push(token.at);
+			tokens.set(token.name, places);
+		}
 		for (const variable of facts.globalQueryVariables)
 			for (const write of variable.writes) queryVariables.add(variable.name, "writers", undefined, write.at);
 	}
@@ -107,6 +141,10 @@ export function joinGraph(folder: string, settings: Settings, unsorted: readonly
 		components,
 		componentVariables: componentVariables.entries() as ProjectGraph["componentVariables"],
 		queryVariables: queryVariables.entries() as ProjectGraph["queryVariables"],
+		containers: containers.entries() as ProjectGraph["containers"],
+		tokens: [...tokens.entries()]
+			.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+			.map(([name, declaredAt]) => ({ name, declaredAt })),
 	};
 }
 

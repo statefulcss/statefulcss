@@ -3,9 +3,13 @@ export { checkComponentVariableOwners, componentVariableOwners } from "./checks/
 export { checkQueryVariableOwners, queryVariableOwners } from "./checks/query-variable-owners.js";
 export type { Finding } from "./checks/finding.js";
 export {
+	type AttributeFacts,
+	type Cause,
 	type ComponentFacts,
 	type ComponentVariableRead,
 	type ComponentVariableWrite,
+	type ContainerFacts,
+	type DocFacts,
 	type ElementRef,
 	factsOf,
 	type FileFacts,
@@ -13,8 +17,14 @@ export {
 	type Location,
 	type RootBlock,
 	type RootIdentity,
+	type SlotFacts,
+	type TokenFacts,
 	type NotRead,
+	type PartFacts,
+	type PseudoStateFacts,
+	type QueryValue,
 	type QueryVariableFacts,
+	type QueryWrite,
 	type StyleQueryFacts,
 } from "./facts.js";
 export { listFiles } from "./files.js";

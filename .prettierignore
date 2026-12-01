@@ -31,3 +31,6 @@ cloudflare-env.d.ts
 
 # A fixture that is broken CSS on purpose
 packages/project/fixtures/component-names/syntax-error/
+
+# Written by a test, in the form the test compares
+apps/web/tests/unit/__snapshots__/

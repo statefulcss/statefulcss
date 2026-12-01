@@ -449,6 +449,12 @@ export interface Read {
 	/** Undefined for a style query. */
 	readonly declaration: Id | undefined;
 	readonly hasFallback: boolean;
+	/**
+	 * The fallback's text, from the first thing after the comma to the last before the closing parenthesis. It's cut
+	 * from the declaration's value, from which PostCSS drops the comments that stand between words; one written with no
+	 * space around it stays. Undefined with none; empty for `var(--a,)`.
+	 */
+	readonly fallback: string | undefined;
 	/** It sits inside another `var()`'s fallback. */
 	readonly inFallback: boolean;
 	/** The whole value; one word of it (a shorthand's slot); or inside a function such as `calc()`. */

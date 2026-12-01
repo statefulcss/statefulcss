@@ -1,0 +1,7 @@
+[data-component="card"] {
+}
+@scope (.card) to ([data-component]) {
+	[data-part="item"] {
+		gap: var(--c-gap);
+	}
+}

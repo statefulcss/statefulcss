@@ -889,6 +889,22 @@ describe("doc comments", () => {
 		]);
 	});
 
+	inEverySyntax("of two doc comments above a rule, the nearer one is its", ({ read }) => {
+		const model = read(
+			'/** Older */ /** Nearest */ [data-component="card"] { color: red; }\n/** Tabs */ /* a note */ [data-component="tabs"] { color: red; }',
+		);
+		expect(model.docComments.map((comment) => [comment.title, comment.component])).toEqual([
+			["Older", undefined],
+			["Nearest", 0],
+			["Tabs", 1],
+		]);
+	});
+
+	inEverySyntax("a comment that starts `/* *` is no doc comment", ({ read }) => {
+		const model = read('/* * Ordinary */ [data-component="card"] { color: red; }');
+		expect(model.docComments).toEqual([]);
+	});
+
 	inEverySyntax("above a global rule, a doc comment belongs to nothing", ({ read }) => {
 		const model = read("/** Links */ a { color: red; }");
 		expect(model.docComments.map((comment) => [comment.title, comment.component])).toEqual([

@@ -35,6 +35,7 @@
 		"@repo/eslint-config": "workspace:*",
 		"@resvg/resvg-wasm": "^2.6.2",
 		"@shikijs/transformers": "^4.6.0",
+		"@statefulcss/project": "workspace:*",
 		"@statefulcss/stylelint-plugin": "workspace:*",
 		"@types/hast": "^3.0.5",
 		"@typescript-eslint/parser": "catalog:",

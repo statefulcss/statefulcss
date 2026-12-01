@@ -390,8 +390,15 @@ function visitScope(atRule: AtRule, context: Context, found: Found): void {
 /** A doc comment (`/** … *\/`) outside any rule or scope, with the node it's written above. */
 function visitComment(comment: Comment, context: Context, found: Found): void {
 	if (context.parents || !isDocComment(comment)) return;
+	// An ordinary comment between it and its rule is skipped; a later doc comment is nearer, so the rule is its.
 	let next = comment.next();
-	while (next?.type === "comment") next = next.next();
+	while (next?.type === "comment") {
+		if (isDocComment(next)) {
+			next = undefined;
+			break;
+		}
+		next = next.next();
+	}
 	// A tag before a Svelte rule in global CSS goes with the rule.
 	const global = next?.type === "rule" ? svelteGlobal(next, context) : undefined;
 	const sheet = global && global !== "block" ? (context.globalSheet?.() ?? context.sheet) : context.sheet;
@@ -508,9 +515,10 @@ function unknown(
 }
 
 function isDocComment(comment: Comment): boolean {
-	// PostCSS drops the delimiters, so `/** Card */` arrives as `* Card`. SCSS's `//` comments are never doc comments.
-	const inline = (comment.raws as { inline?: boolean }).inline === true;
-	return !inline && comment.text.startsWith("*");
+	// PostCSS drops the delimiters and the white space after them, so `/** Card */` arrives as `* Card` and so does
+	// `/* * Card */`. Only the first starts right after `/*`. SCSS's `//` comments are never doc comments.
+	const raws = comment.raws as { inline?: boolean; left?: string };
+	return raws.inline !== true && !raws.left && comment.text.startsWith("*");
 }
 
 /** How a selector written directly in a scope names the scope's root, and where in the rule's selector. */

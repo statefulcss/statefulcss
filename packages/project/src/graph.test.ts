@@ -51,7 +51,7 @@ describe("joinGraph, variables", () => {
 		const tab = [
 			"/**",
 			" * Tab",
-			" * @queries --q-tabs-blocked --q-tabs-open",
+			" * @queries --q-tabs-blocked --q-tabs-open --t-color",
 			" */",
 			'[data-component="tab"] { opacity: 1; }',
 		].join("\n");
@@ -69,5 +69,24 @@ describe("joinGraph, variables", () => {
 			["--q-tabs-blocked", [], [[{ file: "tab.css", index: 0 }, 1, 4]]],
 			["--q-tabs-open", [], [[{ file: "tab.css", index: 0 }, 1, 4]]],
 		]);
+	});
+
+	it("decides whether a doc comment counts by the rule right after it", async () => {
+		const listed = async (text: string) =>
+			(await graphOf({ "card.css": text })).queryVariables
+				.filter((variable) => variable.listedBy.length > 0)
+				.map((variable) => variable.name);
+		// Under attribute roots, a comment above an untagged class names no component, even when a later tag does.
+		expect(
+			await listed(
+				"/** Card\n * @queries --q-x\n */\n.card { color: red; }\n/** Tagged\n * @component card\n * @queries --q-y\n */\n.card { color: red; }",
+			),
+		).toEqual([]);
+		// A comment right above an attribute root counts, whatever the component's other blocks are.
+		expect(
+			await listed(
+				'.card { color: red; }\n/** Card\n * @queries --q-x\n */\n[data-component="card"] { color: red; }',
+			),
+		).toEqual(["--q-x"]);
 	});
 });

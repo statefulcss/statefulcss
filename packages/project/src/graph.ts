@@ -101,7 +101,9 @@ export function joinGraph(folder: string, settings: Settings, unsorted: readonly
 			for (const query of component.styleQueries.filter(named))
 				queryVariables.add(query.name, "readers", ref, query.at);
 			if (component.doc && named(component.doc))
-				for (const name of component.doc.queries) queryVariables.add(name, "listedBy", ref, component.doc.at);
+				// The index holds `--q-*` names only; another name listed there is still in the doc.
+				for (const name of component.doc.queries.filter((one) => one.startsWith("--q-")))
+					queryVariables.add(name, "listedBy", ref, component.doc.at);
 		});
 		for (const variable of facts.globalQueryVariables)
 			for (const write of variable.writes) queryVariables.add(variable.name, "writers", undefined, write.at);

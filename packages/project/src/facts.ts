@@ -264,8 +264,9 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 }
 
 /**
- * The doc comment core gives a component. A class root's comment with no `@component` tag names no component under
- * attribute roots, so it's marked, as its variables are.
+ * The doc comment core gives a component. Under attribute roots, a comment above a class root that its `@component`
+ * doesn't name names no component, so it's marked, as that class's variables are. What counts is the rule or scope
+ * right after the comment, not the component's other blocks.
  */
 function docOf(
 	model: Model,
@@ -282,10 +283,22 @@ function docOf(
 		reads: comment.reads,
 		tags: comment.tags.map((tag) => ({ name: tag.name, value: tag.value })),
 		at: locate.node(comment.node),
-		...(component.identity.kind === "class" && component.nameFrom !== "tag"
-			? { untaggedClass: true as const }
-			: {}),
+		...(aboveUntaggedClass(model, component, comment) ? { untaggedClass: true as const } : {}),
 	};
+}
+
+function aboveUntaggedClass(
+	model: Model,
+	component: Model["components"][number],
+	comment: Model["docComments"][number],
+): boolean {
+	if (comment.componentName === component.name) return false;
+	let next = comment.node.next();
+	while (next?.type === "comment") next = next.next();
+	const scope = model.scopes.find((one) => one.node === next);
+	if (scope) return scope.rootKind === "class";
+	const roots = component.rootBlocks.filter((identity) => identity.at.node === next);
+	return roots.length > 0 && roots.every((identity) => identity.kind === "class");
 }
 
 type VariableFacts = Pick<

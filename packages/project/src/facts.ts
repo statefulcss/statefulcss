@@ -1,6 +1,7 @@
 // What one file says, as plain JSON: names and places, with no PostCSS node and no object from core. A file's facts
 // depend only on its text and the settings, so they can be kept, compared, sent to a worker or printed.
 import {
+	type Condition,
 	type Id,
 	type Identity,
 	type Model,
@@ -86,6 +87,10 @@ export interface ComponentFacts {
 	readonly scopes: readonly { readonly rootKind: "class" | "attribute"; readonly at: Location }[];
 	/** The doc comment right before its first root block or scope, if it has one. */
 	readonly doc: DocFacts | undefined;
+	/** Every attribute its selectors ask about, on each element, in the order first asked. */
+	readonly attributes: readonly AttributeFacts[];
+	/** Pseudo-class states: `:hover` on the root, `:disabled` on the input part. */
+	readonly pseudoStates: readonly PseudoStateFacts[];
 	/** Every `--c-*` it reads. */
 	readonly componentVariables: readonly ComponentVariableRead[];
 	/** Every `--c-*` it writes, for a component placed inside it. */
@@ -115,6 +120,33 @@ export interface DocFacts {
 	readonly at: Location;
 	/** Set when it sits above a class root with no `@component` tag. */
 	readonly untaggedClass?: true;
+}
+
+/** One attribute a component's selectors ask about, on one element. */
+export interface AttributeFacts {
+	readonly on: ElementRef;
+	/** `data-size`. */
+	readonly name: string;
+	/** As the settings name it: a variant attribute or a state attribute. */
+	readonly kind: "variant" | "state";
+	/** Written without a value somewhere: `[data-loading]`. */
+	readonly presence: boolean;
+	/** Every value a selector names with `=`, inside `:not()` and `:is()` too, in the order first named. */
+	readonly values: readonly string[];
+	/** Some selector uses another operator (`^=`, `*=`, `~=`), so `values` isn't the whole list. */
+	readonly open: boolean;
+	/** Every place it's written. */
+	readonly at: readonly Location[];
+}
+
+/** One pseudo-class state on one element: `:hover`, or a whole `:has(…)`. */
+export interface PseudoStateFacts {
+	readonly on: ElementRef;
+	/** Normalized, as core writes it: `:hover`, `:has(> [data-part="input"]:checked)`. */
+	readonly text: string;
+	/** Core's state group: `interaction`, `semantic`, `blocking`, `context` or `visited`. */
+	readonly group: string;
+	readonly at: readonly Location[];
 }
 
 /** Which element of a component something is about. */
@@ -187,7 +219,7 @@ export function unreadFacts(path: string, hash: string, notRead: NotRead): FileF
  */
 export function factsOf(model: Model, path: string, hash: string, text: string, embedded = false): FileFacts {
 	const locate = locator(path, text, embedded);
-	const byName = new Map<string, Mutable<Omit<ComponentFacts, keyof VariableFacts>>>();
+	const byName = new Map<string, Mutable<Omit<ComponentFacts, keyof VariableFacts | keyof StateFacts>>>();
 
 	for (const component of model.components) {
 		const kind = model.sheets[component.sheet]?.kind;
@@ -230,6 +262,7 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 		});
 	}
 	const variables = variableFactsOf(model, locate);
+	const states = stateFactsOf(model, locate);
 
 	const components = [...byName.values()].map((facts) => {
 		const rootBlocks = [...facts.rootBlocks].sort((a, b) => byPlace(a.at, b.at));
@@ -243,6 +276,7 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 			rootBlocks,
 			scopes: [...facts.scopes].sort((a, b) => byPlace(a.at, b.at)),
 			...(variables.byComponent.get(facts.name) ?? noVariables()),
+			...(states.get(facts.name) ?? { attributes: [], pseudoStates: [] }),
 		};
 	});
 	const unknowns = [
@@ -299,6 +333,123 @@ function aboveUntaggedClass(
 	if (scope) return scope.rootKind === "class";
 	const roots = component.rootBlocks.filter((identity) => identity.at.node === next);
 	return roots.length > 0 && roots.every((identity) => identity.kind === "class");
+}
+
+type StateFacts = Pick<ComponentFacts, "attributes" | "pseudoStates">;
+
+/**
+ * The attributes and pseudo-class states each component's selectors ask about, by its name. A condition is the
+ * element's it's written on: the subject, a pseudo-element's host, the root or a part on the way. What comes before
+ * the root asks about another element and is left out. A `:has()` is a state of the element it's written on, read
+ * whole: what it asks of descendants isn't theirs. Under attribute roots, a selector reached only through an untagged
+ * class root is no component's, so it's left out too.
+ */
+function stateFactsOf(model: Model, locate: ReturnType<typeof locator>): Map<string, StateFacts> {
+	type Attribute = Mutable<AttributeFacts> & { values: string[]; at: Location[] };
+	type State = Mutable<PseudoStateFacts> & { at: Location[] };
+	const byComponent = new Map<string, { attributes: Map<string, Attribute>; states: Map<string, State> }>();
+	/** Adds a place to an entry once: a selector list makes one block for each selector, with the same conditions. */
+	const add = <T extends { at: Location[] }>(
+		map: Map<string, T>,
+		key: string,
+		make: () => T,
+		at: Location,
+	): T => {
+		let entry = map.get(key);
+		if (!entry) map.set(key, (entry = make()));
+		if (!entry.at.some((one) => one.line === at.line && one.column === at.column)) entry.at.push(at);
+		return entry;
+	};
+
+	for (const block of model.blocks) {
+		const owner = ownerOf(model, block.element);
+		if (owner?.kind !== "component") continue;
+		if (model.settings.componentRoot === "attribute" && onlyUntaggedClass(model, owner.component, block.node))
+			continue;
+		let facts = byComponent.get(owner.name);
+		if (!facts) byComponent.set(owner.name, (facts = { attributes: new Map(), states: new Map() }));
+		const { attributes, states } = facts;
+
+		const addState = (condition: Condition, on: ElementRef, at: Location) =>
+			add(
+				states,
+				`${JSON.stringify(on)} ${condition.text}`,
+				() => ({ on, text: condition.text, group: condition.group ?? "interaction", at: [] }),
+				at,
+			);
+		const visit = (condition: Condition, on: ElementRef): void => {
+			const at = locate.position(condition.at);
+			if (condition.has) {
+				if (condition.kind === "state") addState(condition, on, at);
+				return;
+			}
+			if (condition.inner.length > 0) {
+				for (const inner of condition.inner) visit(inner, on);
+				return;
+			}
+			const { attribute, kind } = condition;
+			if (attribute && (kind === "variant" || kind === "state")) {
+				const entry = add(
+					attributes,
+					`${JSON.stringify(on)} ${attribute.name}`,
+					() => ({ on, name: attribute.name, kind, presence: false, values: [], open: false, at: [] }),
+					at,
+				);
+				if (attribute.operator === undefined) entry.presence = true;
+				else if (attribute.operator === "=" && attribute.value !== undefined) {
+					if (!entry.values.includes(attribute.value)) entry.values.push(attribute.value);
+				} else entry.open = true;
+				return;
+			}
+			if (!attribute && kind === "state") addState(condition, on, at);
+		};
+
+		for (const condition of block.conditions) {
+			const on = conditionElement(model, block, condition, owner.on);
+			if (on) visit(condition, on);
+		}
+	}
+
+	const result = new Map<string, StateFacts>();
+	const first = (entry: { at: readonly Location[] }) => entry.at[0] ?? noPlace;
+	for (const [name, { attributes, states }] of byComponent) {
+		result.set(name, {
+			attributes: [...attributes.values()].sort((a, b) => byPlace(first(a), first(b))),
+			pseudoStates: [...states.values()].sort((a, b) => byPlace(first(a), first(b))),
+		});
+	}
+	return result;
+}
+
+const noPlace: Location = { file: "", line: 0, column: 0, endLine: 0, endColumn: 0 };
+
+/** The element a condition is written on, or undefined for what comes before the root. */
+function conditionElement(
+	model: Model,
+	block: Model["blocks"][number],
+	condition: Condition,
+	subject: ElementRef,
+): ElementRef | undefined {
+	switch (condition.on) {
+		case "subject":
+			return subject;
+		case "root":
+			return { kind: "root" };
+		case "host": {
+			const element = model.elements[block.element];
+			return element?.kind === "pseudo-element" ? ownerOf(model, element.host)?.on : subject;
+		}
+		case "path": {
+			const step = condition.step === undefined ? undefined : block.path[condition.step];
+			if (!step) return undefined;
+			if (step.names === "root") return { kind: "root" };
+			if ((step.names === "part" || step.names === "slot") && step.name !== undefined)
+				return { kind: step.names, name: step.name };
+			return { kind: "other", key: step.text };
+		}
+		default:
+			return undefined;
+	}
 }
 
 type VariableFacts = Pick<

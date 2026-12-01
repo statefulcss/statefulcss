@@ -205,6 +205,75 @@ describe("factsOf, doc comments", () => {
 	});
 });
 
+describe("factsOf, attributes and pseudo-states", () => {
+	const short = (at: readonly Location[]) => at.map((one) => `${one.line}:${one.column}`);
+	const text = [
+		'[data-component="tabs"] {',
+		'\t&[data-size="small"], &[data-size="large"] { gap: 0; }',
+		'\t&:not([data-size="medium"]) { gap: 1px; }',
+		'\t&[data-orientation^="vert"] { gap: 2px; }',
+		"\t&[data-loading] { opacity: 0.5; }",
+		"\t&:hover, &:focus-visible { color: red; }",
+		'\t&:has(> [data-part="input"]:checked) { color: blue; }',
+		'\t[data-dir="rtl"] & { margin: 0; }',
+		'\t&:not(:disabled) [data-part="tab"]:hover::after { opacity: 1; }',
+		'\t& [data-part="tab"][aria-selected="true"] { color: green; }',
+		"\t&:is(:hover, [data-open]) { color: pink; }",
+		"}",
+	].join("\n");
+
+	it("lists each attribute on each element, with its values, and leaves out what comes before the root", async () => {
+		const [tabs] = (await read("tabs.css", text)).components;
+		expect(
+			tabs?.attributes.map((one) => [
+				one.on,
+				one.name,
+				one.kind,
+				one.presence,
+				one.values,
+				one.open,
+				short(one.at),
+			]),
+		).toEqual([
+			[
+				{ kind: "root" },
+				"data-size",
+				"variant",
+				false,
+				["small", "large", "medium"],
+				false,
+				["2:3", "2:25", "3:8"],
+			],
+			[{ kind: "root" }, "data-orientation", "variant", false, [], true, ["4:3"]],
+			[{ kind: "root" }, "data-loading", "state", true, [], false, ["5:3"]],
+			[{ kind: "part", name: "tab" }, "aria-selected", "state", false, ["true"], false, ["10:21"]],
+			[{ kind: "root" }, "data-open", "state", true, [], false, ["11:15"]],
+		]);
+	});
+
+	it("lists each pseudo-class state on the element it's written on, a :has() whole", async () => {
+		const [tabs] = (await read("tabs.css", text)).components;
+		expect(tabs?.pseudoStates.map((one) => [one.on, one.text, one.group, short(one.at)])).toEqual([
+			[{ kind: "root" }, ":hover", "interaction", ["6:3", "11:7"]],
+			[{ kind: "root" }, ":focus-visible", "interaction", ["6:12"]],
+			[{ kind: "root" }, ':has(> [data-part="input"]:checked)', "semantic", ["7:3"]],
+			[{ kind: "root" }, ":disabled", "blocking", ["9:8"]],
+			[{ kind: "part", name: "tab" }, ":hover", "interaction", ["9:36"]],
+		]);
+	});
+
+	it("leaves out what an untagged class asks about under attribute roots", async () => {
+		const [card] = (
+			await read(
+				"card.css",
+				'[data-component="card"]:hover { opacity: 1; }\n.card[data-open] { opacity: 0; }',
+			)
+		).components;
+		expect(card?.attributes).toEqual([]);
+		expect(card?.pseudoStates.map((one) => one.text)).toEqual([":hover"]);
+	});
+});
+
 describe("factsOf, variables", () => {
 	const short = (at: Location) => `${at.line}:${at.column}`;
 

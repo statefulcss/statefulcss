@@ -3,6 +3,7 @@ export { checkComponentVariableOwners, componentVariableOwners } from "./checks/
 export { checkQueryVariableOwners, queryVariableOwners } from "./checks/query-variable-owners.js";
 export type { Finding } from "./checks/finding.js";
 export {
+	type AttributeFacts,
 	type ComponentFacts,
 	type ComponentVariableRead,
 	type ComponentVariableWrite,
@@ -15,6 +16,7 @@ export {
 	type RootBlock,
 	type RootIdentity,
 	type NotRead,
+	type PseudoStateFacts,
 	type QueryVariableFacts,
 	type StyleQueryFacts,
 } from "./facts.js";

@@ -371,6 +371,43 @@ describe("factsOf, parts and slots", () => {
 	});
 });
 
+describe("factsOf, containers and tokens", () => {
+	const text = [
+		":root { --t-space-1: 4px; --t-color-ink: black; }",
+		'[data-theme="espresso"] { --t-color-ink: brown; }',
+		'[data-component="page-columns"] { container: page-columns / inline-size; }',
+		'[data-component="layout"] { container-type: size; container-name: main side; }',
+		'[data-component="layout"] [data-part="aside"] { container-name: var(--x); }',
+		".utility { container-name: none; }",
+	].join("\n");
+
+	it("lists each container name with its type and who declares it", async () => {
+		const facts = await read("x.css", text);
+		expect(
+			facts.containers.map((one) => [one.name, one.type, one.component, one.on, textAt(text, one.at)]),
+		).toEqual([
+			[
+				"page-columns",
+				"inline-size",
+				"page-columns",
+				{ kind: "root" },
+				"container: page-columns / inline-size",
+			],
+			["main", "size", "layout", { kind: "root" }, "container-name: main side"],
+			["side", "size", "layout", { kind: "root" }, "container-name: main side"],
+		]);
+	});
+
+	it("lists each token a global element declares, with its theme", async () => {
+		const facts = await read("x.css", text);
+		expect(facts.tokens.map((one) => [one.name, one.theme, textAt(text, one.at)])).toEqual([
+			["--t-space-1", undefined, "--t-space-1: 4px"],
+			["--t-color-ink", undefined, "--t-color-ink: black"],
+			["--t-color-ink", "espresso", "--t-color-ink: brown"],
+		]);
+	});
+});
+
 describe("factsOf, variables", () => {
 	const short = (at: Location) => `${at.line}:${at.column}`;
 

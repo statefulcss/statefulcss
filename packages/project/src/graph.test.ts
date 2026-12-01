@@ -89,4 +89,26 @@ describe("joinGraph, variables", () => {
 			),
 		).toEqual(["--q-x"]);
 	});
+
+	it("indexes every container with who declares it, and every token with its places", async () => {
+		const graph = await graphOf({
+			"page-columns.css": '[data-component="page-columns"] { container: page-columns / inline-size; }',
+			"layout.css": "main { container-name: page-columns; }",
+			"tokens.css": ':root { --t-space-1: 4px; }\n[data-theme="dark"] { --t-space-1: 5px; }',
+		});
+		expect(
+			graph.containers.map((one) => [one.name, one.declaredBy.map((use) => [use.component, use.at.file])]),
+		).toEqual([
+			[
+				"page-columns",
+				[
+					[undefined, "layout.css"],
+					[{ file: "page-columns.css", index: 0 }, "page-columns.css"],
+				],
+			],
+		]);
+		expect(
+			graph.tokens.map((one) => [one.name, one.declaredAt.map((at) => `${at.file}:${at.line}`)]),
+		).toEqual([["--t-space-1", ["tokens.css:1", "tokens.css:2"]]]);
+	});
 });

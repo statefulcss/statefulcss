@@ -37,6 +37,10 @@ export interface FileFacts {
 	/** Undefined when the file was read. */
 	readonly notRead: NotRead | undefined;
 	readonly components: readonly ComponentFacts[];
+	/** Every container name it declares, with `container-name` or `container`, in the file's order. */
+	readonly containers: readonly ContainerFacts[];
+	/** Every `--t-*` a global element declares (`:root`, a theme scope), in the file's order. Names only. */
+	readonly tokens: readonly TokenFacts[];
 	/** A `--q-*` written on a global element (`html`, `:root`). Same shape as a component's. */
 	readonly globalQueryVariables: readonly QueryVariableFacts[];
 	/** Syntax core couldn't read. */
@@ -67,6 +71,27 @@ export interface RootBlock {
 	readonly isolation: Isolation;
 	/** An `@component` doc comment is written right before this rule: it names a class as a component. */
 	readonly tagged: boolean;
+	readonly at: Location;
+}
+
+/** One container name, where it's declared. */
+export interface ContainerFacts {
+	readonly name: string;
+	/** `inline-size`, `size`; undefined when the file doesn't say, or says it through a variable. */
+	readonly type: string | undefined;
+	/** The component that declares it, if one does, and on which element. */
+	readonly component: string | undefined;
+	readonly on: ElementRef | undefined;
+	/** The declaration. */
+	readonly at: Location;
+}
+
+/** One `--t-*` declaration. A token's value depends on the theme, so only its name is kept. */
+export interface TokenFacts {
+	readonly name: string;
+	/** The theme scope's name: `espresso` in `[data-theme="espresso"]`. Undefined elsewhere (`:root`, `html`). */
+	readonly theme: string | undefined;
+	/** The declaration. */
 	readonly at: Location;
 }
 
@@ -229,7 +254,16 @@ export interface StyleQueryFacts {
 
 /** The facts of a file that couldn't be read. */
 export function unreadFacts(path: string, hash: string, notRead: NotRead): FileFacts {
-	return { path, hash, notRead, components: [], globalQueryVariables: [], unknowns: [] };
+	return {
+		path,
+		hash,
+		notRead,
+		components: [],
+		containers: [],
+		tokens: [],
+		globalQueryVariables: [],
+		unknowns: [],
+	};
 }
 
 /**
@@ -317,6 +351,8 @@ export function factsOf(model: Model, path: string, hash: string, text: string, 
 		hash,
 		notRead: undefined,
 		components,
+		containers: containersOf(model, locate),
+		tokens: tokensOf(model, locate),
 		globalQueryVariables: variables.globalQueryVariables,
 		unknowns,
 	};
@@ -522,6 +558,70 @@ function rootStepOwner(model: Model, block: Model["blocks"][number]): Id | undef
 			(identity) => identity.at.node === root.at.node && identity.at.index === root.at.index,
 		),
 	)?.id;
+}
+
+/**
+ * The container names the file declares. `container: sidebar / inline-size` gives its type; `container-name` takes it
+ * from a `container-type` on the same element, the first one the file writes. A name or a type written through a
+ * variable or a preprocessor isn't read. Under attribute roots, an untagged class's container is no component's.
+ */
+function containersOf(model: Model, locate: ReturnType<typeof locator>): ContainerFacts[] {
+	const containers: ContainerFacts[] = [];
+	const seen = new Set<string>();
+	const plain = (value: string) => !value.includes("(") && !builtName.test(value);
+	const typeOn = new Map<Id, string>();
+	for (const declaration of model.declarations) {
+		const element = model.blocks[declaration.block]?.element;
+		if (element === undefined || declaration.property !== "container-type" || typeOn.has(element)) continue;
+		const type = declaration.value.trim().toLowerCase();
+		if (plain(type)) typeOn.set(element, type);
+	}
+	for (const declaration of model.declarations) {
+		const block = model.blocks[declaration.block];
+		if (!block || (declaration.property !== "container-name" && declaration.property !== "container"))
+			continue;
+		const [names = "", type] = declaration.value.split("/").map((part) => part.trim());
+		if (!plain(declaration.value)) continue;
+		const owner = ownerOf(model, block.element);
+		const named =
+			owner?.kind === "component" &&
+			!(model.settings.componentRoot === "attribute" && throughUntaggedClass(model, block, owner.component));
+		const component = named ? owner.name : undefined;
+		const on = named ? owner.on : undefined;
+		const at = locate.declaration(declaration.node);
+		for (const name of names.split(/\s+/)) {
+			if (name === "" || name.toLowerCase() === "none") continue;
+			if (seen.has(`${declaration.written} ${component} ${JSON.stringify(on)} ${name}`)) continue;
+			seen.add(`${declaration.written} ${component} ${JSON.stringify(on)} ${name}`);
+			containers.push({
+				name,
+				type:
+					declaration.property === "container" ? type?.toLowerCase() || undefined : typeOn.get(block.element),
+				component,
+				on,
+				at,
+			});
+		}
+	}
+	return containers.sort((a, b) => byPlace(a.at, b.at));
+}
+
+/** The `--t-*` that global elements declare, once for each written declaration. */
+function tokensOf(model: Model, locate: ReturnType<typeof locator>): TokenFacts[] {
+	const tokens: TokenFacts[] = [];
+	const seen = new Set<Id>();
+	for (const declaration of model.declarations) {
+		if (declaration.role !== "token" || seen.has(declaration.written)) continue;
+		const element = model.elements[model.blocks[declaration.block]?.element ?? -1];
+		if (element?.kind !== "global") continue;
+		seen.add(declaration.written);
+		tokens.push({
+			name: declaration.property,
+			theme: element.themeScope?.theme,
+			at: locate.declaration(declaration.node),
+		});
+	}
+	return tokens.sort((a, b) => byPlace(a.at, b.at));
 }
 
 const noPlace: Location = { file: "", line: 0, column: 0, endLine: 0, endColumn: 0 };

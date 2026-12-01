@@ -459,7 +459,12 @@ describe("factsOf, what writes a query variable", () => {
 	const writesOf = async (css: string, file = "x.css") => {
 		const facts = await read(file, css);
 		return (facts.components[0]?.queryVariables ?? facts.globalQueryVariables).flatMap((variable) =>
-			variable.writes.map((write) => ({ value: write.value, when: write.when, line: write.at.line })),
+			variable.writes.map((write) => ({
+				value: write.value,
+				when: write.when,
+				line: write.at.line,
+				untaggedClass: write.untaggedClass,
+			})),
 		);
 	};
 	const root = { kind: "root" } as const;
@@ -479,8 +484,9 @@ describe("factsOf, what writes a query variable", () => {
 					kind: "private",
 					name: "--_medium-outline",
 					values: [
-						{ text: "visible", when: [] },
+						{ kind: "literal", text: "visible", when: [] },
 						{
+							kind: "literal",
 							text: "hidden",
 							when: [
 								{
@@ -556,11 +562,11 @@ describe("factsOf, what writes a query variable", () => {
 			"}",
 		].join("\n");
 		expect((await writesOf(css)).map((write) => write.when)).toEqual([
-			[{ kind: "style-query", name: "--q-tabs-blocked", value: "true", negated: true }],
+			[{ kind: "style-query", name: "--q-tabs-blocked", value: "true", negated: true, container: undefined }],
 			[{ kind: "unknown", text: "@container style(--q-tabs-blocked: true) or style(--q-y)" }],
 			[
 				{ kind: "container", name: "card", params: "(width > 1px) and style(--q-z)" },
-				{ kind: "style-query", name: "--q-z", value: undefined, negated: false },
+				{ kind: "style-query", name: "--q-z", value: undefined, negated: false, container: "card" },
 			],
 		]);
 	});
@@ -581,8 +587,8 @@ describe("factsOf, what writes a query variable", () => {
 			kind: "private",
 			name: "--_a",
 			values: [
-				{ text: "wide", when: [] },
-				{ text: "narrow", when: [expect.objectContaining({ text: "[data-compact]" })] },
+				{ kind: "literal", text: "wide", when: [] },
+				{ kind: "literal", text: "narrow", when: [expect.objectContaining({ text: "[data-compact]" })] },
 			],
 		});
 		expect(b?.value).toEqual({ kind: "unread", text: "calc(1px + 2px)" });
@@ -590,6 +596,91 @@ describe("factsOf, what writes a query variable", () => {
 		expect((await writesOf('[data-component="card"] { --q-card-a: #{$x}; }', "card.scss"))[0]?.value).toEqual(
 			{ kind: "unread", text: "#{$x}" },
 		);
+	});
+
+	it("splits a container's name from its condition, and reads only what it understands", async () => {
+		const causes = async (params: string) =>
+			(await writesOf(`[data-component="card"] { @container ${params} { --q-card-x: a; } }`))[0]?.when;
+		expect(await causes("style-wrapper (width > 1px)")).toEqual([
+			{ kind: "container", name: "style-wrapper", params: "(width > 1px)" },
+		]);
+		expect(await causes("my\\ box (width > 1px)")).toEqual([
+			{ kind: "container", name: "my\\ box", params: "(width > 1px)" },
+		]);
+		expect(await causes("NOT (width > 1px)")).toEqual([
+			{ kind: "unknown", text: "@container NOT (width > 1px)" },
+		]);
+		for (const params of [
+			"(width > 2px) or (height > 2px)",
+			"not ((width > 1px) and (height > 1px))",
+			"style(color: red)",
+			"scroll-state(stuck: top)",
+		])
+			expect(await causes(params)).toEqual([{ kind: "unknown", text: `@container ${params}` }]);
+		expect(await causes("(style(--q-x))")).toEqual([
+			{ kind: "style-query", name: "--q-x", value: undefined, negated: false, container: undefined },
+		]);
+		expect(await causes("notes style(--q-x)")).toEqual([
+			{ kind: "style-query", name: "--q-x", value: undefined, negated: false, container: "notes" },
+		]);
+	});
+
+	it("makes a sibling before the element, and an extra class, unknown causes", async () => {
+		const [sibling] = await writesOf(
+			'[data-component="card"] { & [data-part="a"][data-x] + [data-part="b"] { --q-card-x: a; } }',
+		);
+		expect(sibling?.when).toEqual([{ kind: "unknown", text: '[data-part="a"][data-x] +' }]);
+		const [extra] = await writesOf('[data-component="card"] { & [data-part="a"].extra { --q-card-x: a; } }');
+		expect(extra?.when.map((cause) => cause.kind)).toEqual(["unknown"]);
+	});
+
+	it("makes a global element's own selector a cause when it reads an attribute", async () => {
+		expect((await writesOf("@media print { html[data-theme] { --q-page-x: on; } }"))[0]?.when).toEqual([
+			{ kind: "media", params: "print" },
+			{
+				kind: "selector",
+				on: { kind: "other", key: "html[data-theme]" },
+				text: "html[data-theme]",
+				attributes: ["data-theme"],
+				pseudoClasses: [],
+				has: false,
+			},
+		]);
+		expect((await writesOf(":root { --q-page-x: on; }"))[0]?.when).toEqual([]);
+	});
+
+	it("reads a private's causes on the element that writes it, and keeps what isn't a plain word unread", async () => {
+		const [write] = await writesOf(
+			'[data-component="card"] { &:hover { --_x: yes; } [data-part="item"] { --q-card-x: var(--_x); } }',
+		);
+		expect(write?.value).toEqual({
+			kind: "private",
+			name: "--_x",
+			values: [
+				{
+					kind: "literal",
+					text: "yes",
+					when: [expect.objectContaining({ on: { kind: "root" }, text: ":hover" })],
+				},
+			],
+		});
+		const values = async (css: string) => {
+			const [one] = await writesOf(`[data-component="card"] { ${css} }`);
+			return one?.value.kind === "private"
+				? one.value.values.map((value) => [value.kind, value.text])
+				: one?.value;
+		};
+		expect(await values("--_x: var(--_y); --q-card-x: var(--_x);")).toEqual([["unread", "var(--_y)"]]);
+		expect(await values("--_x: var(--t-size); --q-card-x: var(--_x);")).toEqual([
+			["unread", "var(--t-size)"],
+		]);
+		expect(await values("--_café: yes; --q-card-x: var(--_café);")).toEqual([["literal", "yes"]]);
+		expect(await values("--q-card-x: \u00a0ok\u00a0;")).toEqual({ kind: "unread", text: "\u00a0ok\u00a0" });
+	});
+
+	it("marks only the untagged class's selector of a list", async () => {
+		const writes = await writesOf('.card:hover, [data-component="card"]:focus { --q-card-x: on; }');
+		expect(writes.map((write) => write.untaggedClass)).toEqual([true, undefined]);
 	});
 
 	it("gives each selector of a list its own write, at the same place", async () => {

@@ -256,7 +256,12 @@ export type QueryValue =
 	| {
 			readonly kind: "private";
 			readonly name: string;
-			readonly values: readonly { readonly text: string; readonly when: readonly Cause[] }[];
+			/** A value that isn't a plain word is `unread`: a token, a function, a private no one writes. */
+			readonly values: readonly {
+				readonly kind: "literal" | "unread";
+				readonly text: string;
+				readonly when: readonly Cause[];
+			}[];
 	  }
 	/** Anything else: a token, `calc()`, a fallback, a preprocessor's syntax. The value isn't known, and nothing guesses it. */
 	| { readonly kind: "unread"; readonly text: string };
@@ -273,6 +278,8 @@ export type Cause =
 			readonly name: string;
 			readonly value: string | undefined;
 			readonly negated: boolean;
+			/** The container it asks, when the query names one: the nearest with that name, not the nearest of all. */
+			readonly container: string | undefined;
 	  }
 	/** A condition in the selector: `[data-sidebar]`, `:not(:disabled)`, `:has(…)`. */
 	| {
@@ -718,14 +725,25 @@ function tokensOf(model: Model, locate: ReturnType<typeof locator>): TokenFacts[
 	return tokens.sort((a, b) => byPlace(a.at, b.at));
 }
 
-/** The causes a block waits for: the at-rules around it, outermost first, then its selector's conditions. */
+/**
+ * The causes a block waits for: the at-rules around it, outermost first, then what its selector asks. On a global
+ * element, the element's own selector is a cause when it reads an attribute or a state: `html[data-theme]`. A
+ * sibling before the element, and a block core couldn't classify, are unknown causes: what they ask isn't the
+ * element's own.
+ */
 function causesOf(model: Model, blockId: Id, owner: Owner): Cause[] {
 	const block = model.blocks[blockId];
 	if (!block) return [];
 	const causes: Cause[] = [];
 	for (const query of block.queries) causes.push(...queryCauses(query));
+	const element = model.elements[block.element];
+	if (owner.kind === "global" && element?.kind === "global") {
+		const parts = selectorParts(element.selector);
+		if (parts.attributes.length > 0 || parts.pseudoClasses.length > 0)
+			causes.push({ kind: "selector", on: owner.on, text: element.selector, ...parts });
+	}
 	for (const condition of block.conditions) {
-		if (condition.kind === "unknown") {
+		if (condition.kind === "unknown" || isSiblingPosition(condition)) {
 			causes.push({ kind: "unknown", text: condition.text });
 			continue;
 		}
@@ -737,9 +755,42 @@ function causesOf(model: Model, blockId: Id, owner: Owner): Cause[] {
 			...selectorParts(condition.text),
 		});
 	}
+	// Core folds a class, an id or a type on a part or a slot into its step (`[data-part="a"].extra`): the write
+	// waits for it too, and nothing can say when it holds.
+	for (const step of block.path)
+		if ((step.names === "part" || step.names === "slot") && namesMore(step.text))
+			causes.push({ kind: "unknown", text: step.text });
+	if (block.kind === "unknown" && !causes.some((cause) => cause.kind === "unknown"))
+		causes.push({ kind: "unknown", text: block.selector });
 	return causes;
 }
 
+/** Whether a part's or a slot's step names a class, an id or a type besides its attribute. */
+function namesMore(text: string): boolean {
+	let more = false;
+	try {
+		parser((selectors) => {
+			selectors.walk((node) => {
+				if (node.type === "class" || node.type === "id" || node.type === "tag") more = true;
+			});
+		}).processSync(text);
+	} catch {
+		return true;
+	}
+	return more;
+}
+
+/** Core reads a sibling before the element (`[data-part="a"] + `) as one condition: its text ends in the combinator. */
+function isSiblingPosition(condition: Condition): boolean {
+	return condition.attribute === undefined && condition.inner.length === 0 && /\s[+~]$/.test(condition.text);
+}
+
+/**
+ * The causes an at-rule gives. An `@container` is read only when every piece of it is understood: a name, size
+ * conditions joined by `and`, and style queries on custom properties, each maybe under its own `not`. Anything else
+ * (`or`, a `not` around a group, `scroll-state()`, a style query on a plain property) makes it one unknown cause, so
+ * nothing is guessed.
+ */
 function queryCauses(query: Model["blocks"][number]["queries"][number]): Cause[] {
 	const params = query.params.trim();
 	switch (query.name) {
@@ -750,25 +801,66 @@ function queryCauses(query: Model["blocks"][number]["queries"][number]): Cause[]
 		case "starting-style":
 			return [{ kind: "starting-style" }];
 		case "container": {
-			// With `or`, or an `and` under a `not`, no one style query holds for sure: the whole query is one cause no
-			// observer can follow.
-			if (query.styleQueries.some((one) => one.optional))
-				return [{ kind: "unknown", text: `@container ${params}` }];
-			const named = /^(?!not\b|style\b|scroll-state\b)(-?[A-Za-z_][\w-]*)\s*(.*)$/s.exec(params);
-			const name = named?.[1];
-			const condition = (named ? named[2] : params) ?? "";
+			const unknown: Cause[] = [{ kind: "unknown", text: `@container ${params}` }];
+			const { name, condition } = containerName(params);
+			const styles = functionsIn(condition, "style");
+			if (styles === undefined || query.styleQueries.some((one) => one.optional)) return unknown;
+			// Each style query core read must be one `style()` here, on a custom property; a plain one isn't read.
+			if (styles.length !== query.styleQueries.length) return unknown;
+			let rest = condition;
+			for (const style of styles) rest = rest.replace(style, " ");
+			rest = rest.replace(/\bnot\s+(?=\s*$|\s+and\b)/gi, " ");
+			const words = rest
+				.replace(/[()]/g, " ")
+				.split(/\s+/)
+				.filter((word) => word !== "");
+			if (/\bor\b|\bnot\b|scroll-state\s*\(/i.test(rest)) return unknown;
+			// Once the style queries and `and` are out, anything left asks about the container's size.
+			const size = words.some((word) => word.toLowerCase() !== "and");
 			const causes: Cause[] = [];
-			// What's left once the style queries are taken out asks about the container's size.
-			const size = condition
-				.replace(/(?:\bnot\s+)?style\((?:[^()]|\([^()]*\))*\)/gi, "")
-				.replace(/\b(?:and)\b/gi, "")
-				.trim();
-			if (size !== "") causes.push({ kind: "container", name, params: condition.trim() });
+			if (size) causes.push({ kind: "container", name, params: condition });
 			for (const asked of query.styleQueries)
-				causes.push({ kind: "style-query", name: asked.name, value: asked.value, negated: asked.negated });
+				causes.push({
+					kind: "style-query",
+					name: asked.name,
+					value: asked.value,
+					negated: asked.negated,
+					container: name,
+				});
 			return causes;
 		}
 	}
+}
+
+/**
+ * Splits `@container`'s name from its condition. The name is the first identifier, escapes included, unless it's a
+ * keyword (`not`, `and`, `or`, in any case) or a function (`style(`).
+ */
+function containerName(params: string): { name: string | undefined; condition: string } {
+	const first = /^((?:\\.|[^\s(\\])+)(\(?)/s.exec(params);
+	if (!first?.[1] || first[2] === "(" || /^(?:not|and|or)$/i.test(first[1]))
+		return { name: undefined, condition: params };
+	return { name: first[1], condition: params.slice(first[1].length).trim() };
+}
+
+/** Every `name(…)` in a text, with balanced parentheses; undefined when one isn't closed. */
+function functionsIn(text: string, name: string): string[] | undefined {
+	const found: string[] = [];
+	const start = new RegExp(`(?<![\\w-])${name}\\(`, "gi");
+	for (const match of text.matchAll(start)) {
+		let depth = 0;
+		let end = -1;
+		for (let index = match.index + match[0].length - 1; index < text.length; index++) {
+			if (text[index] === "(") depth++;
+			else if (text[index] === ")" && --depth === 0) {
+				end = index + 1;
+				break;
+			}
+		}
+		if (end === -1) return undefined;
+		found.push(text.slice(match.index, end));
+	}
+	return found;
 }
 
 /** The attributes and pseudo-classes a condition's text reads, and whether it holds a `:has()`. */
@@ -783,7 +875,10 @@ function selectorParts(text: string): { attributes: string[]; pseudoClasses: str
 				if (node.type !== "pseudo") return;
 				const name = node.value.toLowerCase();
 				if (name === ":has") has = true;
-				if (!isPseudoElement(name) && !/^:(?:not|is|where|has|matches|-webkit-any|-moz-any)$/.test(name))
+				if (
+					!isPseudoElement(name) &&
+					!/^:(?:not|is|where|has|matches|-webkit-any|-moz-any|root|global)$/.test(name)
+				)
 					pseudoClasses.add(name);
 			});
 		}).processSync(text);
@@ -796,54 +891,82 @@ function selectorParts(text: string): { attributes: string[]; pseudoClasses: str
 /** A plain word: no space, no function, no quotes, no preprocessor's syntax. */
 const literal = /^[\w.%+-]+$/;
 
+/** CSS's white space only: a no-break space is part of a value. */
+function trimCss(value: string): string {
+	return value.replace(/^[ \t\n\r\f]+|[ \t\n\r\f]+$/g, "");
+}
+
+/** A value as a type can list it: a plain word, or anything else as unread. */
+function valueText(declaration: Model["declarations"][number]): {
+	kind: "literal" | "unread";
+	text: string;
+} {
+	const text = trimCss(declaration.value);
+	return !declaration.valueUnread && literal.test(text)
+		? { kind: "literal", text }
+		: { kind: "unread", text };
+}
+
 /**
  * What a query variable's declaration writes. `var(--_x)` alone is a private: its values are every write of the
  * private it reaches, each with the causes of its own block, a private that reads another private followed too.
  */
-function queryValueOf(model: Model, declaration: Model["declarations"][number], owner: Owner): QueryValue {
-	const text = declaration.value.trim();
-	if (!declaration.valueUnread && literal.test(text)) return { kind: "literal", text };
-	const name = privateRead(text);
-	if (!declaration.valueUnread && name !== undefined) {
-		const read = declaration.reads.map((id) => model.reads[id]).find((one) => one?.name === name);
-		return { kind: "private", name, values: privateValues(model, read?.source, owner, new Set()) };
-	}
-	return { kind: "unread", text };
+function queryValueOf(model: Model, declaration: Model["declarations"][number]): QueryValue {
+	const value = valueText(declaration);
+	if (value.kind === "literal") return value;
+	const read = privateRead(model, declaration);
+	if (read)
+		return {
+			kind: "private",
+			name: read.name,
+			values: privateValues(model, read.name, read.source, new Set()),
+		};
+	return value;
 }
 
-/** The private's name when the value is `var(--_x)` and nothing else, no fallback. */
-function privateRead(value: string): string | undefined {
-	return /^var\(\s*(--_[\w-]+)\s*\)$/i.exec(value)?.[1];
+/** The read of a value that is `var(--_x)` and nothing else, no fallback. */
+function privateRead(
+	model: Model,
+	declaration: Model["declarations"][number],
+): Model["reads"][number] | undefined {
+	if (declaration.valueUnread || declaration.reads.length !== 1) return undefined;
+	const read = model.reads[declaration.reads[0] ?? -1];
+	if (!read || read.role !== "private" || read.hasFallback || read.position !== "whole") return undefined;
+	return /^var\(/i.test(trimCss(declaration.value)) ? read : undefined;
 }
 
+type PrivateValue = Extract<QueryValue, { kind: "private" }>["values"][number];
+
+/**
+ * Every value a private can have, each with the causes of the block that writes it, read against that block's own
+ * element. A private that reads another private alone is followed, its causes added after the outer ones. A private
+ * no one writes, or a loop, gives one unread value: nothing is known there.
+ */
 function privateValues(
 	model: Model,
+	name: string,
 	source: Id | undefined,
-	owner: Owner,
 	visiting: Set<Id>,
-): { text: string; when: Cause[] }[] {
+): PrivateValue[] {
 	const variable = source === undefined ? undefined : model.variables[source];
-	if (!variable || source === undefined || visiting.has(source)) return [];
+	if (!variable || source === undefined || visiting.has(source) || variable.writes.length === 0)
+		return [{ kind: "unread", text: `var(${name})`, when: [] }];
 	visiting.add(source);
-	const values: { text: string; when: Cause[] }[] = [];
+	const values: PrivateValue[] = [];
 	const seen = new Set<string>();
 	for (const id of variable.writes) {
 		const declaration = model.declarations[id];
-		if (!declaration) continue;
+		const element = declaration === undefined ? undefined : model.blocks[declaration.block]?.element;
+		const owner = element === undefined ? undefined : ownerOf(model, element);
+		if (!declaration || !owner) continue;
 		const when = causesOf(model, declaration.block, owner);
-		const text = declaration.value.trim();
-		const inner = declaration.valueUnread ? undefined : privateRead(text);
-		const read =
-			inner === undefined
-				? undefined
-				: declaration.reads.map((one) => model.reads[one]).find((one) => one?.name === inner);
-		const found =
-			inner !== undefined && read?.source !== undefined
-				? privateValues(model, read.source, owner, visiting).map((value) => ({
-						text: value.text,
-						when: [...when, ...value.when],
-					}))
-				: [{ text, when }];
+		const inner = privateRead(model, declaration);
+		const found = inner
+			? privateValues(model, inner.name, inner.source, visiting).map((value) => ({
+					...value,
+					when: [...when, ...value.when],
+				}))
+			: [{ ...valueText(declaration), when }];
 		for (const value of found) {
 			const key = JSON.stringify(value);
 			if (seen.has(key)) continue;
@@ -1098,6 +1221,10 @@ function variableFactsOf(
 		// A selector list makes one declaration for each selector, and each may wait for something else: one write
 		// for each set of causes, at the same place.
 		const writes: QueryWrite[] = [];
+		const throughBlock = (block: Id, component: Id) => {
+			const found = model.blocks[block];
+			return found !== undefined && throughUntaggedClass(model, found, component);
+		};
 		for (const declaration of declarations) {
 			const seenWhen = new Set<string>();
 			for (const id of variable.writes) {
@@ -1107,10 +1234,13 @@ function variableFactsOf(
 				if (seenWhen.has(JSON.stringify(when))) continue;
 				seenWhen.add(JSON.stringify(when));
 				writes.push({
-					value: queryValueOf(model, one, owner),
+					value: queryValueOf(model, one),
 					when,
 					at: locate.declaration(declaration.node),
-					...untaggedClassOf(model, owner, declaration.node),
+					// Each selector of a list is asked on its own: `.card:hover, [data-component="card"]:focus`.
+					...(owner.kind === "component" && throughBlock(one.block, owner.component)
+						? { untaggedClass: true as const }
+						: {}),
 				});
 			}
 		}

@@ -343,6 +343,23 @@ describe("factsOf, parts and slots", () => {
 		]);
 	});
 
+	it("keeps the parts and slots on the way to what :global() selects", async () => {
+		const text = [
+			"<style>",
+			"[data-component=card] {",
+			"  [data-part=body] > [data-slot=action] {",
+			"    :global(.icon) { color: red }",
+			"  }",
+			"}",
+			"</style>",
+		].join("\n");
+		const [card] = (await read("Card.svelte", text)).components;
+		expect(card?.parts.map((one) => [one.name, one.styled, short(one.at)])).toEqual([
+			["body", true, ["3:3-19"]],
+		]);
+		expect(card?.slots.map((one) => [one.name, short(one.at)])).toEqual([["action", ["3:22-40"]]]);
+	});
+
 	it("leaves out the parts an untagged class names under attribute roots", async () => {
 		const [card] = (
 			await read(

@@ -485,10 +485,19 @@ function partsAndSlotsOf(
 
 	for (const block of model.blocks) {
 		const owner = ownerOf(model, block.element);
-		if (owner?.kind !== "component" || untagged(block, owner.component)) continue;
-		for (const step of block.path)
-			if (step.names === "slot" && step.name !== undefined)
-				add(of(owner.name).slots, step.name, true, locate.position(step.at));
+		// What `:global()` selects is no one's, but the parts and slots on the way to it are the component's: core
+		// keeps them in the path, from the root block's root.
+		const foreign = owner === undefined && model.elements[block.element]?.kind === "foreign";
+		const component =
+			owner?.kind === "component" ? owner.component : foreign ? rootStepOwner(model, block) : undefined;
+		const name = component === undefined ? undefined : model.components[component]?.name;
+		if (component === undefined || name === undefined || untagged(block, component)) continue;
+		for (const step of block.path) {
+			if (step.name === undefined) continue;
+			if (step.names === "slot") add(of(name).slots, step.name, true, locate.position(step.at));
+			else if (step.names === "part" && foreign)
+				add(of(name).parts, step.name, true, locate.position(step.at));
+		}
 	}
 
 	const result = new Map<string, Pick<ComponentFacts, "parts" | "slots">>();
@@ -502,6 +511,17 @@ function partsAndSlotsOf(
 		});
 	}
 	return result;
+}
+
+/** The component whose root block writes a block's root step. */
+function rootStepOwner(model: Model, block: Model["blocks"][number]): Id | undefined {
+	const [root] = block.path;
+	if (root?.names !== "root") return undefined;
+	return model.components.find((component) =>
+		component.rootBlocks.some(
+			(identity) => identity.at.node === root.at.node && identity.at.index === root.at.index,
+		),
+	)?.id;
 }
 
 const noPlace: Location = { file: "", line: 0, column: 0, endLine: 0, endColumn: 0 };

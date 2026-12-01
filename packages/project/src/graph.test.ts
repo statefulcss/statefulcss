@@ -94,7 +94,8 @@ describe("joinGraph, variables", () => {
 		const graph = await graphOf({
 			"page-columns.css": '[data-component="page-columns"] { container: page-columns / inline-size; }',
 			"layout.css": "main { container-name: page-columns; }",
-			"tokens.css": ':root { --t-space-1: 4px; }\n[data-theme="dark"] { --t-space-1: 5px; }',
+			"tokens.css":
+				':root { --t-space-1: 4px; }\n[data-theme="dark"] { --t-space-1: 5px; }\n[data-theme="a"], [data-theme="b"] { --t-space-1: 6px; }',
 		});
 		expect(
 			graph.containers.map((one) => [one.name, one.declaredBy.map((use) => [use.component, use.at.file])]),
@@ -109,6 +110,6 @@ describe("joinGraph, variables", () => {
 		]);
 		expect(
 			graph.tokens.map((one) => [one.name, one.declaredAt.map((at) => `${at.file}:${at.line}`)]),
-		).toEqual([["--t-space-1", ["tokens.css:1", "tokens.css:2"]]]);
+		).toEqual([["--t-space-1", ["tokens.css:1", "tokens.css:2", "tokens.css:3"]]]);
 	});
 });

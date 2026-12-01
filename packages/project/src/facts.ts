@@ -560,43 +560,79 @@ function rootStepOwner(model: Model, block: Model["blocks"][number]): Id | undef
 	)?.id;
 }
 
+/** CSS-wide keywords and `none`: a `container-name` with one of these names no container. */
+const notContainerNames = new Set([
+	"none",
+	"inherit",
+	"initial",
+	"unset",
+	"revert",
+	"revert-layer",
+	"default",
+]);
+
 /**
  * The container names the file declares. `container: sidebar / inline-size` gives its type; `container-name` takes it
- * from a `container-type` on the same element, the first one the file writes. A name or a type written through a
- * variable or a preprocessor isn't read. Under attribute roots, an untagged class's container is no component's.
+ * from the first `container-type` the file writes on the same element. A name or a type written through a variable or
+ * a preprocessor isn't read: an unread name gives no container, an unread type leaves it undefined. Under attribute
+ * roots, an untagged class's container is no component's, and its type is looked for only on that class.
  */
 function containersOf(model: Model, locate: ReturnType<typeof locator>): ContainerFacts[] {
 	const containers: ContainerFacts[] = [];
 	const seen = new Set<string>();
-	const plain = (value: string) => !value.includes("(") && !builtName.test(value);
-	const typeOn = new Map<Id, string>();
+	const plain = (value: string) => value !== "" && !value.includes("(") && !builtName.test(value);
+	const untagged = (block: Model["blocks"][number]) => {
+		const owner = ownerOf(model, block.element);
+		return (
+			owner?.kind === "component" &&
+			model.settings.componentRoot === "attribute" &&
+			throughUntaggedClass(model, block, owner.component)
+		);
+	};
+	// Core makes `.card` and `[data-component="card"]` one element; an untagged class keeps its own types.
+	const elementKey = (block: Model["blocks"][number]) => `${block.element} ${untagged(block)}`;
+	const typeOn = new Map<string, string | undefined>();
 	for (const declaration of model.declarations) {
-		const element = model.blocks[declaration.block]?.element;
-		if (element === undefined || declaration.property !== "container-type" || typeOn.has(element)) continue;
+		const block = model.blocks[declaration.block];
+		if (!block || declaration.property !== "container-type") continue;
+		const key = elementKey(block);
+		if (typeOn.has(key)) continue;
 		const type = declaration.value.trim().toLowerCase();
-		if (plain(type)) typeOn.set(element, type);
+		typeOn.set(key, plain(type) ? type : undefined);
 	}
 	for (const declaration of model.declarations) {
 		const block = model.blocks[declaration.block];
 		if (!block || (declaration.property !== "container-name" && declaration.property !== "container"))
 			continue;
-		const [names = "", type] = declaration.value.split("/").map((part) => part.trim());
-		if (!plain(declaration.value)) continue;
+		const slash = declaration.value.indexOf("/");
+		const names = (slash === -1 ? declaration.value : declaration.value.slice(0, slash)).trim();
+		const type =
+			slash === -1
+				? undefined
+				: declaration.value
+						.slice(slash + 1)
+						.trim()
+						.toLowerCase();
+		if (!plain(names)) continue;
 		const owner = ownerOf(model, block.element);
-		const named =
-			owner?.kind === "component" &&
-			!(model.settings.componentRoot === "attribute" && throughUntaggedClass(model, block, owner.component));
+		const named = owner?.kind === "component" && !untagged(block);
 		const component = named ? owner.name : undefined;
 		const on = named ? owner.on : undefined;
 		const at = locate.declaration(declaration.node);
-		for (const name of names.split(/\s+/)) {
-			if (name === "" || name.toLowerCase() === "none") continue;
-			if (seen.has(`${declaration.written} ${component} ${JSON.stringify(on)} ${name}`)) continue;
-			seen.add(`${declaration.written} ${component} ${JSON.stringify(on)} ${name}`);
+		// Names are separated by white space that isn't escaped: `my\ box` is one name.
+		for (const name of names.split(/(?<!\\)\s+/)) {
+			if (name === "" || notContainerNames.has(name.toLowerCase())) continue;
+			const key = `${declaration.written} ${block.element} ${component} ${JSON.stringify(on)} ${name}`;
+			if (seen.has(key)) continue;
+			seen.add(key);
 			containers.push({
 				name,
 				type:
-					declaration.property === "container" ? type?.toLowerCase() || undefined : typeOn.get(block.element),
+					declaration.property === "container"
+						? type !== undefined && plain(type)
+							? type
+							: undefined
+						: typeOn.get(elementKey(block)),
 				component,
 				on,
 				at,
@@ -606,15 +642,19 @@ function containersOf(model: Model, locate: ReturnType<typeof locator>): Contain
 	return containers.sort((a, b) => byPlace(a.at, b.at));
 }
 
-/** The `--t-*` that global elements declare, once for each written declaration. */
+/**
+ * The `--t-*` that global elements declare. A selector list declares once for each element:
+ * `[data-theme="day"], [data-theme="night"]` gives both themes, at the one declaration.
+ */
 function tokensOf(model: Model, locate: ReturnType<typeof locator>): TokenFacts[] {
 	const tokens: TokenFacts[] = [];
-	const seen = new Set<Id>();
+	const seen = new Set<string>();
 	for (const declaration of model.declarations) {
-		if (declaration.role !== "token" || seen.has(declaration.written)) continue;
-		const element = model.elements[model.blocks[declaration.block]?.element ?? -1];
-		if (element?.kind !== "global") continue;
-		seen.add(declaration.written);
+		if (declaration.role !== "token") continue;
+		const id = model.blocks[declaration.block]?.element;
+		const element = id === undefined ? undefined : model.elements[id];
+		if (element?.kind !== "global" || seen.has(`${declaration.written} ${id}`)) continue;
+		seen.add(`${declaration.written} ${id}`);
 		tokens.push({
 			name: declaration.property,
 			theme: element.themeScope?.theme,

@@ -120,7 +120,17 @@ export function joinGraph(folder: string, settings: Settings, unsorted: readonly
 				container.at,
 			);
 		}
-		for (const token of facts.tokens) tokens.set(token.name, [...(tokens.get(token.name) ?? []), token.at]);
+		// One declaration for two themes is one place.
+		for (const token of facts.tokens) {
+			const places = tokens.get(token.name) ?? [];
+			if (
+				!places.some(
+					(at) => at.file === token.at.file && at.line === token.at.line && at.column === token.at.column,
+				)
+			)
+				places.push(token.at);
+			tokens.set(token.name, places);
+		}
 		for (const variable of facts.globalQueryVariables)
 			for (const write of variable.writes) queryVariables.add(variable.name, "writers", undefined, write.at);
 	}

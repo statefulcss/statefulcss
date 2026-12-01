@@ -398,6 +398,53 @@ describe("factsOf, containers and tokens", () => {
 		]);
 	});
 
+	it("reads a container's name without its type, and its type only from the first container-type", async () => {
+		const containers = async (css: string) =>
+			(await read("x.css", css)).containers.map((one) => [one.name, one.type]);
+		expect(await containers("main { container: literal / var(--kind); }")).toEqual([["literal", undefined]]);
+		expect(
+			await containers("aside { container-type: var(--kind); container-type: size; container-name: first; }"),
+		).toEqual([["first", undefined]]);
+		expect(await containers("main { container-name: my\\ box; }")).toEqual([["my\\ box", undefined]]);
+	});
+
+	it("names no container with a CSS-wide keyword", async () => {
+		const facts = await read(
+			"x.css",
+			"section { container-name: inherit; container: initial; container-name: unset; container: revert; container: revert-layer; }",
+		);
+		expect(facts.containers).toEqual([]);
+	});
+
+	it("gives each element of a selector list its own type", async () => {
+		const facts = await read(
+			"x.css",
+			"main { container-type: size; } aside { container-type: inline-size; } main, aside { container-name: panel; }",
+		);
+		expect(facts.containers.map((one) => [one.name, one.type])).toEqual([
+			["panel", "size"],
+			["panel", "inline-size"],
+		]);
+	});
+
+	it("doesn't give an untagged class the type its component declares", async () => {
+		const facts = await read(
+			"x.css",
+			'[data-component="card"] { container-type: size; }\n.card { container-name: box; }',
+		);
+		expect(facts.containers.map((one) => [one.name, one.type, one.component])).toEqual([
+			["box", undefined, undefined],
+		]);
+	});
+
+	it("lists a token once for each theme a selector list names", async () => {
+		const facts = await read("x.css", '[data-theme="day"], [data-theme="night"] { --t-list: 1; }');
+		expect(facts.tokens.map((one) => [one.name, one.theme])).toEqual([
+			["--t-list", "day"],
+			["--t-list", "night"],
+		]);
+	});
+
 	it("lists each token a global element declares, with its theme", async () => {
 		const facts = await read("x.css", text);
 		expect(facts.tokens.map((one) => [one.name, one.theme, textAt(text, one.at)])).toEqual([

@@ -567,7 +567,32 @@
 							]
 						}
 					],
-					"slots": []
+					"slots": [
+						{
+							"name": "sidebar",
+							"at": [
+								{
+									"file": "src/components/app/PageColumns.astro",
+									"line": 62,
+									"column": 8,
+									"endLine": 62,
+									"endColumn": 38
+								}
+							]
+						},
+						{
+							"name": "article",
+							"at": [
+								{
+									"file": "src/components/app/PageColumns.astro",
+									"line": 69,
+									"column": 29,
+									"endLine": 69,
+									"endColumn": 59
+								}
+							]
+						}
+					]
 				}
 			],
 			"containers": [
@@ -669,7 +694,77 @@
 					"attributes": [],
 					"pseudoStates": [],
 					"parts": [],
-					"slots": []
+					"slots": [
+						{
+							"name": "header",
+							"at": [
+								{
+									"file": "src/components/content/Article.astro",
+									"line": 50,
+									"column": 8,
+									"endLine": 50,
+									"endColumn": 37
+								},
+								{
+									"file": "src/components/content/Article.astro",
+									"line": 58,
+									"column": 8,
+									"endLine": 58,
+									"endColumn": 37
+								}
+							]
+						},
+						{
+							"name": "content",
+							"at": [
+								{
+									"file": "src/components/content/Article.astro",
+									"line": 51,
+									"column": 8,
+									"endLine": 51,
+									"endColumn": 38
+								},
+								{
+									"file": "src/components/content/Article.astro",
+									"line": 69,
+									"column": 8,
+									"endLine": 69,
+									"endColumn": 38
+								}
+							]
+						},
+						{
+							"name": "navigation",
+							"at": [
+								{
+									"file": "src/components/content/Article.astro",
+									"line": 52,
+									"column": 8,
+									"endLine": 52,
+									"endColumn": 41
+								},
+								{
+									"file": "src/components/content/Article.astro",
+									"line": 73,
+									"column": 8,
+									"endLine": 73,
+									"endColumn": 41
+								}
+							]
+						},
+						{
+							"name": "outline",
+							"at": [
+								{
+									"file": "src/components/content/Article.astro",
+									"line": 62,
+									"column": 8,
+									"endLine": 62,
+									"endColumn": 38
+								}
+							]
+						}
+					]
 				}
 			],
 			"containers": [],
@@ -1420,7 +1515,20 @@
 					"attributes": [],
 					"pseudoStates": [],
 					"parts": [],
-					"slots": []
+					"slots": [
+						{
+							"name": "app-page",
+							"at": [
+								{
+									"file": "src/layouts/Layout.astro",
+									"line": 86,
+									"column": 8,
+									"endLine": 86,
+									"endColumn": 39
+								}
+							]
+						}
+					]
 				}
 			],
 			"containers": [],
@@ -3840,7 +3948,20 @@
 				"attributes": [],
 				"pseudoStates": [],
 				"parts": [],
-				"slots": []
+				"slots": [
+					{
+						"name": "app-page",
+						"at": [
+							{
+								"file": "src/layouts/Layout.astro",
+								"line": 86,
+								"column": 8,
+								"endLine": 86,
+								"endColumn": 39
+							}
+						]
+					}
+				]
 			}
 		},
 		{
@@ -4160,7 +4281,77 @@
 				"attributes": [],
 				"pseudoStates": [],
 				"parts": [],
-				"slots": []
+				"slots": [
+					{
+						"name": "header",
+						"at": [
+							{
+								"file": "src/components/content/Article.astro",
+								"line": 50,
+								"column": 8,
+								"endLine": 50,
+								"endColumn": 37
+							},
+							{
+								"file": "src/components/content/Article.astro",
+								"line": 58,
+								"column": 8,
+								"endLine": 58,
+								"endColumn": 37
+							}
+						]
+					},
+					{
+						"name": "content",
+						"at": [
+							{
+								"file": "src/components/content/Article.astro",
+								"line": 51,
+								"column": 8,
+								"endLine": 51,
+								"endColumn": 38
+							},
+							{
+								"file": "src/components/content/Article.astro",
+								"line": 69,
+								"column": 8,
+								"endLine": 69,
+								"endColumn": 38
+							}
+						]
+					},
+					{
+						"name": "navigation",
+						"at": [
+							{
+								"file": "src/components/content/Article.astro",
+								"line": 52,
+								"column": 8,
+								"endLine": 52,
+								"endColumn": 41
+							},
+							{
+								"file": "src/components/content/Article.astro",
+								"line": 73,
+								"column": 8,
+								"endLine": 73,
+								"endColumn": 41
+							}
+						]
+					},
+					{
+						"name": "outline",
+						"at": [
+							{
+								"file": "src/components/content/Article.astro",
+								"line": 62,
+								"column": 8,
+								"endLine": 62,
+								"endColumn": 38
+							}
+						]
+					}
+				]
 			}
 		},
 		{
@@ -5473,7 +5664,32 @@
 						]
 					}
 				],
-				"slots": []
+				"slots": [
+					{
+						"name": "sidebar",
+						"at": [
+							{
+								"file": "src/components/app/PageColumns.astro",
+								"line": 62,
+								"column": 8,
+								"endLine": 62,
+								"endColumn": 38
+							}
+						]
+					},
+					{
+						"name": "article",
+						"at": [
+							{
+								"file": "src/components/app/PageColumns.astro",
+								"line": 69,
+								"column": 29,
+								"endLine": 69,
+								"endColumn": 59
+							}
+						]
+					}
+				]
 			}
 		},
 		{

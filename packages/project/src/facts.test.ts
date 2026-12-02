@@ -371,6 +371,17 @@ describe("factsOf, parts and slots", () => {
 		expect(card?.slots.map((one) => [one.name, short(one.at)])).toEqual([["action", ["3:22-40"]]]);
 	});
 
+	it("reads a slot reached through a framework's escape", async () => {
+		const astro =
+			'<style>\n[data-component="page-columns"] { & > :global([data-slot="sidebar"]) { grid-column: 1; } }\n</style>';
+		const [columns] = (await read("PageColumns.astro", astro)).components;
+		expect(columns?.slots.map((one) => one.name)).toEqual(["sidebar"]);
+		const vue =
+			'<template><div></div></template>\n<style scoped>\n[data-component="card"] { & > :deep([data-slot="header"]) { margin: 0; } & > :slotted([data-slot="footer"]) { margin: 0; } }\n</style>';
+		const [card] = (await read("Card.vue", vue)).components;
+		expect(card?.slots.map((one) => one.name)).toEqual(["header", "footer"]);
+	});
+
 	it("leaves out the parts an untagged class names under attribute roots", async () => {
 		const [card] = (
 			await read(
@@ -769,6 +780,84 @@ describe("factsOf, what writes a query variable", () => {
 		]);
 		const [hasClass] = await writesOf(`${R}:has(.selected) { --q-card-x: on; }`);
 		expect(hasClass?.when[0]).toMatchObject({ kind: "selector", attributes: ["class"], has: true });
+	});
+
+	it("counts every rule of a tagged class as the component's", async () => {
+		const text = [
+			"/**",
+			" * Button",
+			" * @component button",
+			" */",
+			".button { --_ready: false; --q-button-ready: var(--_ready); }",
+			".button[data-active] { --_ready: true; }",
+		].join("\n");
+		const [button] = (await read("button.css", text)).components;
+		expect(button?.attributes.map((one) => one.name)).toEqual(["data-active"]);
+		const [write] = button?.queryVariables[0]?.writes ?? [];
+		expect(write?.value.kind === "private" && write.value.values.map((one) => one.text)).toEqual([
+			"false",
+			"true",
+		]);
+	});
+
+	it("finds what comes before the root however the root is written", async () => {
+		const kinds = async (css: string) =>
+			(await writesOf(css)).map((write) =>
+				write.when.map((cause) => [cause.kind, "text" in cause ? cause.text : ""]),
+			);
+		expect(
+			await kinds("[data-component='card'] { --q-card-x: false; dialog & { --q-card-x: true; } }"),
+		).toEqual([[], [["unknown", "dialog"]]]);
+		expect(await kinds(':where([data-component="card"]) { --q-card-x: false; }')).toEqual([[]]);
+	});
+
+	it("makes a type, an id or a class on the root, or content before a part, an unknown cause", async () => {
+		const kinds = async (css: string) =>
+			(await writesOf(css)).map((write) => write.when.map((cause) => cause.kind));
+		expect(
+			await kinds(
+				'[data-component="button"] { --q-button-link: false; } a[data-component="button"] { --q-button-link: true; } #hero[data-component="button"] { --q-button-link: hero; }',
+			),
+		).toEqual([[], ["unknown"], ["unknown"]]);
+		expect(
+			await kinds(
+				'[data-component="card"] { display: grid; } @scope ([data-component="card"]) to ([data-component]) { [data-part="body"] { --q-card-body: closed; } .is-expanded [data-part="body"] { --q-card-body: open; } }',
+			),
+		).toEqual([[], ["unknown"]]);
+	});
+
+	it("reads a write on `:global(…) &` as the root's, waiting for an unknown cause", async () => {
+		const text = [
+			"<style>",
+			'[data-component="card"] {',
+			"  --_tone: light;",
+			'  :global([data-color-scheme="dark"]) & { --_tone: dark; --q-card-direct: dark; }',
+			"  --q-card-tone: var(--_tone);",
+			"  --q-card-direct: light;",
+			"}",
+			"</style>",
+		].join("\n");
+		const [card] = (await read("Card.astro", text)).components;
+		const values = (name: string) =>
+			card?.queryVariables
+				.find((one) => one.name === name)
+				?.writes.map((write) => [
+					write.value.kind === "private" ? write.value.values.map((one) => one.text) : write.value.text,
+					write.when.map((cause) => cause.kind),
+				]);
+		expect(values("--q-card-tone")).toEqual([[["light", "dark"], []]]);
+		expect(values("--q-card-direct")).toEqual([
+			["dark", ["unknown"]],
+			["light", []],
+		]);
+	});
+
+	it("doesn't loop on a global private that reads itself in every theme", async () => {
+		const themes = Array.from({ length: 12 }, (_, index) => `[data-theme="t${index}"] { --_a: var(--_a); }`);
+		const started = performance.now();
+		const [write] = await writesOf([":root { --_a: light; --q-mode: var(--_a); }", ...themes].join("\n"));
+		expect(performance.now() - started).toBeLessThan(1000);
+		expect(write?.value.kind === "private" && write.value.values.map((one) => one.text)).toContain("light");
 	});
 
 	it("marks only the untagged class's selector of a list", async () => {

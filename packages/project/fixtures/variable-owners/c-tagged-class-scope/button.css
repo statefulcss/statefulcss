@@ -1,0 +1,13 @@
+/**
+ * Button
+ * @component button
+ */
+.button {
+	display: inline-flex;
+}
+@scope (.button) to ([data-component]) {
+	[data-part="icon"] {
+		inline-size: var(--c-shared-icon-size, 1em);
+		--q-shared-panel: open;
+	}
+}

@@ -1,0 +1,4 @@
+[data-component="badge"] {
+	inline-size: var(--c-shared-icon-size, 1em);
+	--q-shared-panel: closed;
+}

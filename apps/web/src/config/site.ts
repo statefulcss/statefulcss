@@ -3,7 +3,8 @@ export type JsonLdSchema = Record<string, unknown>;
 export const siteConfig = {
 	name: "Stateful CSS",
 	titleTemplate: "%s | Stateful CSS",
-	description: "The official website of Stateful CSS.",
+	description:
+		"Write component CSS as a state system: markup declares the state, variables resolve it, and a linter checks the rules.",
 	url: "https://statefulcss.com",
 	locale: "en_US",
 	language: "en",
@@ -11,7 +12,9 @@ export const siteConfig = {
 		name: "Stateful CSS",
 		url: "https://statefulcss.com",
 	},
-	themeColor: "#0a0a0a",
+	// The base theme's page background in each scheme. The head ships these for the first paint;
+	// a script then reads the live theme's color.
+	themeColor: { light: "#fcfcfc", dark: "#0d0d0d" },
 	robots: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
 	rssPath: "/changelog/rss.xml",
 	sitemapPath: "/sitemap-index.xml",

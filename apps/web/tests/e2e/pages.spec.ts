@@ -69,4 +69,27 @@ test.describe("pages", () => {
 		}
 		expect(broken, `broken internal links:\n${broken.join("\n")}`).toEqual([]);
 	});
+
+	test("the theme color follows the page's scheme", async ({ page }) => {
+		await page.goto("/");
+		const themeColors = page.locator('meta[name="theme-color"]');
+		const background = () =>
+			page.evaluate(() => {
+				const canvas = document.createElement("canvas").getContext("2d");
+				if (!canvas) return "";
+				canvas.fillStyle = getComputedStyle(document.body).backgroundColor;
+				canvas.fillRect(0, 0, 1, 1);
+				const [red = 0, green = 0, blue = 0] = canvas.getImageData(0, 0, 1, 1).data;
+				return `#${[red, green, blue].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+			});
+
+		await expect(themeColors).toHaveCount(2);
+		const light = await background();
+		for (const meta of await themeColors.all()) await expect(meta).toHaveAttribute("content", light);
+
+		await page.emulateMedia({ colorScheme: "dark" });
+		const dark = await background();
+		expect(dark).not.toBe(light);
+		for (const meta of await themeColors.all()) await expect(meta).toHaveAttribute("content", dark);
+	});
 });

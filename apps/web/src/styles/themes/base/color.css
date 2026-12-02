@@ -9,6 +9,8 @@
 [data-theme] {
 	color-scheme: light dark;
 
+	--t-color-browser-ui: var(--t-color-background-base);
+
 	--t-color-brand: oklch(0.925 0.18 116);
 	--t-color-brand-studio: oklch(70.09% 0.20117 44.755);
 

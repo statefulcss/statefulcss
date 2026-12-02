@@ -153,7 +153,7 @@
 		},
 		{
 			"path": "src/components/app/Head.astro",
-			"hash": "92d6e657aa142c02f1f545c45770ad9cbd063ec177eb6d8b3cb66acfef868899",
+			"hash": "7079ce2b68fc9568c2ddbc3b7ee05571f9de255a25c9649ec2342df088533943",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -1384,7 +1384,7 @@
 		},
 		{
 			"path": "src/layouts/Layout.astro",
-			"hash": "6611dec7d57e6691a02d659e9eef63bf6a870911b459ed1381505a9645a8e37c",
+			"hash": "976fb36b17fe4d5d729632840aa2790d06d40cf3a338e0710769f2a174c70fc8",
 			"components": [
 				{
 					"name": "app-container",
@@ -1404,9 +1404,9 @@
 							"tagged": false,
 							"at": {
 								"file": "src/layouts/Layout.astro",
-								"line": 75,
+								"line": 72,
 								"column": 3,
-								"endLine": 75,
+								"endLine": 72,
 								"endColumn": 35
 							}
 						}
@@ -3824,9 +3824,9 @@
 						"tagged": false,
 						"at": {
 							"file": "src/layouts/Layout.astro",
-							"line": 75,
+							"line": 72,
 							"column": 3,
-							"endLine": 75,
+							"endLine": 72,
 							"endColumn": 35
 						}
 					}

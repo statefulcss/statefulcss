@@ -168,8 +168,9 @@ The rules share the project's settings, written once in `statefulcss.config.json
 | `layers`                                               | `base`, `themes`, `components`, `utilities`                                           |
 | `strict`, `ignoreLayers`                               | `false`, none                                                                         |
 | `files`, `ignoreFiles`                                 | `["**/*.{css,scss,astro,vue,svelte}"]`, `dist`, `build`, `out` and `coverage` folders |
+| `checks`                                               | `"error"` for each of the command's checks                                            |
 
-`files` and `ignoreFiles` aren't for the rules: they say which files make up the project for the `statefulcss` command, which checks names across files. `node_modules` and folders whose name starts with a dot are always left out.
+`files`, `ignoreFiles` and `checks` aren't for the rules: they say which files make up the project for the `statefulcss` command, which checks names across files, and how each of its checks reports. `node_modules` and folders whose name starts with a dot are always left out.
 
 Stylelint's `--cache` keeps a file's result until the file or the Stylelint config changes, and it doesn't know about `statefulcss.config.json`. After changing the settings, lint once without the cache: run without `--cache`, or delete `.stylelintcache`.
 

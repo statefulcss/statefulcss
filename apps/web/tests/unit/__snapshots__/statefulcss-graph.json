@@ -2512,17 +2512,27 @@
 		},
 		{
 			"path": "src/styles/themes/base/color.css",
-			"hash": "56b0ebc2cb7f6f6fdb4ef20018c90f33d4cd0a196d1a7eb4abf1bb990aeff085",
+			"hash": "e894aba130ea79b5755dc034513853eac15fa47f534ed70511b8b820c34f4664",
 			"components": [],
 			"containers": [],
 			"tokens": [
 				{
-					"name": "--t-color-brand",
+					"name": "--t-color-browser-ui",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
 						"line": 12,
 						"column": 2,
 						"endLine": 12,
+						"endColumn": 54
+					}
+				},
+				{
+					"name": "--t-color-brand",
+					"at": {
+						"file": "src/styles/themes/base/color.css",
+						"line": 14,
+						"column": 2,
+						"endLine": 14,
 						"endColumn": 40
 					}
 				},
@@ -2530,9 +2540,9 @@
 					"name": "--t-color-brand-studio",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 13,
+						"line": 15,
 						"column": 2,
-						"endLine": 13,
+						"endLine": 15,
 						"endColumn": 54
 					}
 				},
@@ -2540,9 +2550,9 @@
 					"name": "--t-color-ring-focus",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 15,
+						"line": 17,
 						"column": 2,
-						"endLine": 15,
+						"endLine": 17,
 						"endColumn": 44
 					}
 				},
@@ -2550,9 +2560,9 @@
 					"name": "--t-color-background-base",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 17,
+						"line": 19,
 						"column": 2,
-						"endLine": 17,
+						"endLine": 19,
 						"endColumn": 73
 					}
 				},
@@ -2560,9 +2570,9 @@
 					"name": "--t-color-foreground-base",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 18,
+						"line": 20,
 						"column": 2,
-						"endLine": 18,
+						"endLine": 20,
 						"endColumn": 73
 					}
 				},
@@ -2570,9 +2580,9 @@
 					"name": "--t-color-selection-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 20,
+						"line": 22,
 						"column": 2,
-						"endLine": 20,
+						"endLine": 22,
 						"endColumn": 91
 					}
 				},
@@ -2580,9 +2590,9 @@
 					"name": "--t-color-selection-foreground",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 21,
+						"line": 23,
 						"column": 2,
-						"endLine": 21,
+						"endLine": 23,
 						"endColumn": 83
 					}
 				},
@@ -2590,9 +2600,9 @@
 					"name": "--t-color-text-decoration",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 23,
+						"line": 25,
 						"column": 2,
-						"endLine": 23,
+						"endLine": 25,
 						"endColumn": 78
 					}
 				},
@@ -2600,9 +2610,9 @@
 					"name": "--t-color-text-decoration-hover",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 24,
+						"line": 26,
 						"column": 2,
-						"endLine": 24,
+						"endLine": 26,
 						"endColumn": 81
 					}
 				},
@@ -2610,9 +2620,9 @@
 					"name": "--t-color-code-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 31,
+						"line": 33,
 						"column": 2,
-						"endLine": 31,
+						"endLine": 33,
 						"endColumn": 54
 					}
 				},
@@ -2620,9 +2630,9 @@
 					"name": "--t-color-code-header-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 32,
+						"line": 34,
 						"column": 2,
-						"endLine": 32,
+						"endLine": 34,
 						"endColumn": 64
 					}
 				},
@@ -2630,9 +2640,9 @@
 					"name": "--t-color-code-border-start",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 33,
+						"line": 35,
 						"column": 2,
-						"endLine": 36,
+						"endLine": 38,
 						"endColumn": 3
 					}
 				},
@@ -2640,9 +2650,9 @@
 					"name": "--t-color-code-border-end",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 37,
+						"line": 39,
 						"column": 2,
-						"endLine": 40,
+						"endLine": 42,
 						"endColumn": 3
 					}
 				},
@@ -2650,9 +2660,9 @@
 					"name": "--t-color-code-muted",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 41,
+						"line": 43,
 						"column": 2,
-						"endLine": 41,
+						"endLine": 43,
 						"endColumn": 73
 					}
 				},
@@ -2660,9 +2670,9 @@
 					"name": "--t-color-code-highlight-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 42,
+						"line": 44,
 						"column": 2,
-						"endLine": 42,
+						"endLine": 44,
 						"endColumn": 95
 					}
 				},
@@ -2670,9 +2680,9 @@
 					"name": "--t-color-code-highlight-accent",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 43,
+						"line": 45,
 						"column": 2,
-						"endLine": 43,
+						"endLine": 45,
 						"endColumn": 76
 					}
 				},
@@ -2680,9 +2690,9 @@
 					"name": "--t-color-code-word-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 44,
+						"line": 46,
 						"column": 2,
-						"endLine": 44,
+						"endLine": 46,
 						"endColumn": 90
 					}
 				},
@@ -2690,9 +2700,9 @@
 					"name": "--t-color-code-add-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 45,
+						"line": 47,
 						"column": 2,
-						"endLine": 45,
+						"endLine": 47,
 						"endColumn": 86
 					}
 				},
@@ -2700,9 +2710,9 @@
 					"name": "--t-color-code-add-accent",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 46,
+						"line": 48,
 						"column": 2,
-						"endLine": 46,
+						"endLine": 48,
 						"endColumn": 57
 					}
 				},
@@ -2710,9 +2720,9 @@
 					"name": "--t-color-code-remove-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 47,
+						"line": 49,
 						"column": 2,
-						"endLine": 47,
+						"endLine": 49,
 						"endColumn": 89
 					}
 				},
@@ -2720,9 +2730,9 @@
 					"name": "--t-color-code-remove-accent",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 48,
+						"line": 50,
 						"column": 2,
-						"endLine": 48,
+						"endLine": 50,
 						"endColumn": 60
 					}
 				},
@@ -2730,9 +2740,9 @@
 					"name": "--t-color-code-warning-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 49,
+						"line": 51,
 						"column": 2,
-						"endLine": 49,
+						"endLine": 51,
 						"endColumn": 91
 					}
 				},
@@ -2740,9 +2750,9 @@
 					"name": "--t-color-code-warning-accent",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 50,
+						"line": 52,
 						"column": 2,
-						"endLine": 50,
+						"endLine": 52,
 						"endColumn": 61
 					}
 				}
@@ -6127,9 +6137,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 17,
+					"line": 19,
 					"column": 2,
-					"endLine": 17,
+					"endLine": 19,
 					"endColumn": 73
 				}
 			]
@@ -6139,9 +6149,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 12,
+					"line": 14,
 					"column": 2,
-					"endLine": 12,
+					"endLine": 14,
 					"endColumn": 40
 				}
 			]
@@ -6151,9 +6161,21 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 13,
+					"line": 15,
 					"column": 2,
-					"endLine": 13,
+					"endLine": 15,
+					"endColumn": 54
+				}
+			]
+		},
+		{
+			"name": "--t-color-browser-ui",
+			"declaredAt": [
+				{
+					"file": "src/styles/themes/base/color.css",
+					"line": 12,
+					"column": 2,
+					"endLine": 12,
 					"endColumn": 54
 				}
 			]
@@ -6163,9 +6185,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 46,
+					"line": 48,
 					"column": 2,
-					"endLine": 46,
+					"endLine": 48,
 					"endColumn": 57
 				}
 			]
@@ -6175,9 +6197,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 45,
+					"line": 47,
 					"column": 2,
-					"endLine": 45,
+					"endLine": 47,
 					"endColumn": 86
 				}
 			]
@@ -6187,9 +6209,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 31,
+					"line": 33,
 					"column": 2,
-					"endLine": 31,
+					"endLine": 33,
 					"endColumn": 54
 				}
 			]
@@ -6199,9 +6221,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 37,
+					"line": 39,
 					"column": 2,
-					"endLine": 40,
+					"endLine": 42,
 					"endColumn": 3
 				}
 			]
@@ -6211,9 +6233,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 33,
+					"line": 35,
 					"column": 2,
-					"endLine": 36,
+					"endLine": 38,
 					"endColumn": 3
 				}
 			]
@@ -6223,9 +6245,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 32,
+					"line": 34,
 					"column": 2,
-					"endLine": 32,
+					"endLine": 34,
 					"endColumn": 64
 				}
 			]
@@ -6235,9 +6257,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 43,
+					"line": 45,
 					"column": 2,
-					"endLine": 43,
+					"endLine": 45,
 					"endColumn": 76
 				}
 			]
@@ -6247,9 +6269,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 42,
+					"line": 44,
 					"column": 2,
-					"endLine": 42,
+					"endLine": 44,
 					"endColumn": 95
 				}
 			]
@@ -6259,9 +6281,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 41,
+					"line": 43,
 					"column": 2,
-					"endLine": 41,
+					"endLine": 43,
 					"endColumn": 73
 				}
 			]
@@ -6271,9 +6293,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 48,
+					"line": 50,
 					"column": 2,
-					"endLine": 48,
+					"endLine": 50,
 					"endColumn": 60
 				}
 			]
@@ -6283,9 +6305,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 47,
+					"line": 49,
 					"column": 2,
-					"endLine": 47,
+					"endLine": 49,
 					"endColumn": 89
 				}
 			]
@@ -6295,9 +6317,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 50,
+					"line": 52,
 					"column": 2,
-					"endLine": 50,
+					"endLine": 52,
 					"endColumn": 61
 				}
 			]
@@ -6307,9 +6329,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 49,
+					"line": 51,
 					"column": 2,
-					"endLine": 49,
+					"endLine": 51,
 					"endColumn": 91
 				}
 			]
@@ -6319,9 +6341,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 44,
+					"line": 46,
 					"column": 2,
-					"endLine": 44,
+					"endLine": 46,
 					"endColumn": 90
 				}
 			]
@@ -6331,9 +6353,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 18,
+					"line": 20,
 					"column": 2,
-					"endLine": 18,
+					"endLine": 20,
 					"endColumn": 73
 				}
 			]
@@ -6343,9 +6365,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 15,
+					"line": 17,
 					"column": 2,
-					"endLine": 15,
+					"endLine": 17,
 					"endColumn": 44
 				}
 			]
@@ -6355,9 +6377,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 20,
+					"line": 22,
 					"column": 2,
-					"endLine": 20,
+					"endLine": 22,
 					"endColumn": 91
 				}
 			]
@@ -6367,9 +6389,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 21,
+					"line": 23,
 					"column": 2,
-					"endLine": 21,
+					"endLine": 23,
 					"endColumn": 83
 				}
 			]
@@ -6379,9 +6401,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 23,
+					"line": 25,
 					"column": 2,
-					"endLine": 23,
+					"endLine": 25,
 					"endColumn": 78
 				}
 			]
@@ -6391,9 +6413,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 24,
+					"line": 26,
 					"column": 2,
-					"endLine": 24,
+					"endLine": 26,
 					"endColumn": 81
 				}
 			]

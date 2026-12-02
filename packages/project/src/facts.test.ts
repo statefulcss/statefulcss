@@ -380,6 +380,9 @@ describe("factsOf, parts and slots", () => {
 			'<template><div></div></template>\n<style scoped>\n[data-component="card"] { & > :deep([data-slot="header"]) { margin: 0; } & > :slotted([data-slot="footer"]) { margin: 0; } }\n</style>';
 		const [card] = (await read("Card.vue", vue)).components;
 		expect(card?.slots.map((one) => one.name)).toEqual(["header", "footer"]);
+		const listed =
+			'<style>\n[data-component="card"] { :global([data-slot="x"], .y) { color: red; } }\n</style>';
+		expect((await read("Card.astro", listed)).components[0]?.slots).toEqual([]);
 	});
 
 	it("leaves out the parts an untagged class names under attribute roots", async () => {
@@ -809,6 +812,10 @@ describe("factsOf, what writes a query variable", () => {
 			await kinds("[data-component='card'] { --q-card-x: false; dialog & { --q-card-x: true; } }"),
 		).toEqual([[], [["unknown", "dialog"]]]);
 		expect(await kinds(':where([data-component="card"]) { --q-card-x: false; }')).toEqual([[]]);
+		// Core joins the plain class and the attribute root; the selector writes the attribute.
+		expect(await kinds('.card { color: red; }\ndialog [data-component="card"] { --q-card-x: yes; }')).toEqual(
+			[[["unknown", "dialog"]]],
+		);
 	});
 
 	it("makes a type, an id or a class on the root, or content before a part, an unknown cause", async () => {
@@ -849,6 +856,23 @@ describe("factsOf, what writes a query variable", () => {
 		expect(values("--q-card-direct")).toEqual([
 			["dark", ["unknown"]],
 			["light", []],
+		]);
+	});
+
+	it("reads a private written only through `:global(…) &`", async () => {
+		const text = [
+			"<style>",
+			'[data-component="card"] { --q-card-x: var(--_x); :global(.dark) & { --_x: dark; } }',
+			"</style>",
+		].join("\n");
+		const [card] = (await read("Card.astro", text)).components;
+		const [write] = card?.queryVariables[0]?.writes ?? [];
+		expect(
+			write?.value.kind === "private" &&
+				write.value.values.map((one) => [one.kind, one.text, one.when.map((cause) => cause.kind)]),
+		).toEqual([
+			["literal", "dark", ["unknown"]],
+			["unread", "var(--_x)", []],
 		]);
 	});
 

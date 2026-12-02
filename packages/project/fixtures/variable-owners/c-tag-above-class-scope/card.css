@@ -1,0 +1,10 @@
+/** @component card */
+@scope (.card) to ([data-component]) {
+	[data-part="body"] {
+		color: red;
+	}
+}
+.card[data-on] {
+	padding: var(--c-shared-icon-size);
+	--q-shared-panel: open;
+}

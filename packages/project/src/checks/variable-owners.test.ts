@@ -37,6 +37,10 @@ describe("component-variable-owners", () => {
 		["c-two-components-in-one-file", ["a.css:2:2 a.css:6:2"]],
 		// A SCSS fallback doesn't hide the name written whole before it.
 		["c-scss-fallback", ["tab-list.scss:2:2 tab.scss:3:2"]],
+		// A tag above the class's scope names its rules too.
+		["c-tag-above-class-scope", ["badge.css:2:2 card.css:8:2"]],
+		// A tag on the class's first rule names its scope too.
+		["c-tagged-class-scope", ["badge.css:2:2 button.css:10:3"]],
 		// An ordinary comment between the tag and the class doesn't hide the tag.
 		["c-tag-above-comment", ["a.css:4:2 b.css:2:2"]],
 	])("reports %s", async (fixture, expected) => {
@@ -92,6 +96,8 @@ describe("query-variable-owners", () => {
 		["q-global-files-first", ["a.css:2:2 b.css:2:2 c.css:2:2"]],
 		// An untagged class first in a list doesn't hide the component after it.
 		["q-untagged-class-first-in-list", ["a.css:3:2 b.css:2:2"]],
+		["c-tagged-class-scope", ["badge.css:3:2 button.css:11:3"]],
+		["c-tag-above-class-scope", ["badge.css:3:2 card.css:9:2"]],
 	])("reports %s", async (fixture, expected) => {
 		expect(await findingsIn(fixture, queryVariableOwners)).toEqual(expected);
 	});

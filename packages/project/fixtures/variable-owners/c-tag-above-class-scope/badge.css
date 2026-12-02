@@ -1,0 +1,4 @@
+[data-component="badge"] {
+	padding: var(--c-shared-icon-size);
+	--q-shared-panel: closed;
+}

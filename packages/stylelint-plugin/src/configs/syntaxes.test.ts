@@ -839,3 +839,23 @@ two*/ [data-component="tabs"]) { display: grid; }
 		expect(results[0]?.warnings[0]?.text).toContain("first at line 4.");
 	});
 });
+
+describe("recommended under attribute roots", () => {
+	const project = temporaryProject();
+
+	it("doesn't call a plain class styled in both kinds of CSS a split component", async () => {
+		// A wrapper styled in the scoped CSS and its rendered content in the global CSS is ordinary CSS.
+		const prose = `
+			<div class="prose"></div>
+			<style>
+			.prose { max-inline-size: 65ch; }
+			</style>
+			<style is:global>
+			.prose pre { overflow-x: auto; }
+			</style>
+		`;
+		expect(await lintFiles(project(), { "src/prose.astro": prose }, components)).toEqual({
+			[path.join("src", "prose.astro")]: [],
+		});
+	});
+});

@@ -113,7 +113,7 @@ export default defineRule<Record<never, never>, Key>({
 		const siblings = checkPlacementPaths(model, report);
 		checkReferences(model, settings, [...siblings, ...placed], report);
 		checkScopes(model, settings, report);
-		checkSplits(model, report);
+		checkSplits(model, settings, report);
 		checkBlocksInScopes(model, report);
 		return findings;
 	},
@@ -610,8 +610,22 @@ function checkScopes(model: Model, settings: Settings, report: Report): void {
  * The two merge in the browser, the scoped CSS winning or the order deciding, and the rules can't check the component
  * whole. Reported once, where the second kind starts.
  */
-function checkSplits(model: Model, report: Report): void {
+function checkSplits(model: Model, settings: Settings, report: Report): void {
 	for (const component of model.components) {
+		// Under attribute roots, a plain class is no component unless the file shows it is one: `.prose` styled in
+		// the scoped and the global CSS is ordinary CSS.
+		if (
+			settings.componentRoot === "attribute" &&
+			component.identity.kind === "class" &&
+			!model.components.some(
+				(one) =>
+					one.identity.kind === "class" &&
+					component.identity.kind === "class" &&
+					one.identity.className === component.identity.className &&
+					evident(model, settings, one),
+			)
+		)
+			continue;
 		const first = splitBefore(model, component);
 		const own = first && placesOf(model, component)[0];
 		if (!first || !own) continue;

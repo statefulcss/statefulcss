@@ -112,4 +112,27 @@ describe("joinGraph, variables", () => {
 			graph.tokens.map((one) => [one.name, one.declaredAt.map((at) => `${at.file}:${at.line}`)]),
 		).toEqual([["--t-space-1", ["tokens.css:1", "tokens.css:2", "tokens.css:3"]]]);
 	});
+
+	it("keeps a component's own doc and identity beside an untagged class of its name", async () => {
+		const graph = await graphOf({
+			"card.css": [
+				"/** Helper */",
+				".card { display: flex; }",
+				"/**",
+				" * Card",
+				" * @queries --q-layout-wide",
+				" */",
+				'[data-component="card"] { display: grid; }',
+			].join("\n"),
+		});
+		const card = graph.components.find((one) => one.name === "card")?.whole;
+		expect([card?.identity, card?.nameFrom, card?.doc?.title]).toEqual([
+			{ kind: "attribute", value: "card" },
+			"attribute",
+			"Card",
+		]);
+		expect(graph.queryVariables.map((one) => [one.name, one.listedBy.length])).toEqual([
+			["--q-layout-wide", 1],
+		]);
+	});
 });

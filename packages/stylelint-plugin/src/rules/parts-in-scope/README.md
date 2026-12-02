@@ -191,6 +191,8 @@ Fixed, in the file that holds the root block. To change it from another file, pl
 
 The two merge in the browser, and which declaration wins depends on the selectors each framework ships. The rules can't check the component whole either.
 
+With `componentRoot: "attribute"`, a plain class is no component, so `.prose` in the scoped CSS and `.prose pre` in the global CSS aren't reported. A class counts once the file shows it's a component: an `@component` tag, a scope, a part, or a state or part variable.
+
 Reported, in an Astro file: the scope moved to the global block to write its limit without `:global()`.
 
 ```astro

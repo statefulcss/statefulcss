@@ -1,6 +1,6 @@
 {
 	"name": "@statefulcss/project",
-	"version": "0.0.4",
+	"version": "0.1.0",
 	"type": "module",
 	"license": "MIT",
 	"description": "Reads a whole Stateful CSS project and checks what spans its files, for the Stateful CSS tools",

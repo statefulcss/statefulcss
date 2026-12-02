@@ -21,7 +21,6 @@ interface Props {
 	canonical?: string | URL;
 	robots?: string;
 	author?: string;
-	themeColor?: string;
 	type?: "website" | "article";
 	publishedTime?: string | Date;
 	modifiedTime?: string | Date;
@@ -38,7 +37,6 @@ const {
 	canonical = Astro.url.pathname,
 	robots = siteConfig.robots,
 	author = siteConfig.author.name,
-	themeColor = siteConfig.themeColor,
 	type = "website",
 	publishedTime,
 	modifiedTime,
@@ -58,6 +56,7 @@ const rssUrl = toAbsoluteUrl(siteConfig.rssPath).toString();
 const sitemapUrl = toAbsoluteUrl(siteConfig.sitemapPath).toString();
 const imageUrl = toAbsoluteUrl(image).toString();
 const imageDescription = imageAlt ?? pageTitle;
+const imageType = getImageType(new URL(imageUrl).pathname);
 
 const baseSchema: JsonLdSchema[] = [
 	{
@@ -99,6 +98,18 @@ const baseSchema: JsonLdSchema[] = [
 ];
 
 const jsonLd = [...baseSchema, ...(Array.isArray(schema) ? schema : [schema])];
+function getImageType(pathname: string): string | undefined {
+	const extension = pathname.split(".").pop()?.toLowerCase();
+	const types: Record<string, string> = {
+		png: "image/png",
+		jpg: "image/jpeg",
+		jpeg: "image/jpeg",
+		webp: "image/webp",
+		gif: "image/gif",
+	};
+	return extension ? types[extension] : undefined;
+}
+
 const serializeJsonLd = (item: JsonLdSchema) => JSON.stringify(item).replaceAll("<", "\\u003c");
 ---
 
@@ -114,14 +125,12 @@ const serializeJsonLd = (item: JsonLdSchema) => JSON.stringify(item).replaceAll(
 <meta name="author" content={author} />
 <meta name="referrer" content="strict-origin-when-cross-origin" />
 <meta name="robots" content={robotsContent} />
-<meta name="theme-color" content={themeColor} />
+<meta name="theme-color" content={siteConfig.themeColor.light} media="(prefers-color-scheme: light)" />
+<meta name="theme-color" content={siteConfig.themeColor.dark} media="(prefers-color-scheme: dark)" />
 <link rel="canonical" href={canonicalUrl} />
-<link rel="icon" type="image/png" href="/favicon-16x16.png" sizes="16x16" />
-<link rel="icon" type="image/png" href="/favicon-32x32.png" sizes="32x32" />
-<link rel="icon" type="image/png" href="/favicon-48x48.png" sizes="48x48" />
-<link rel="icon" type="image/svg+xml" href="/favicon.svg" sizes="any" />
 <link rel="icon" href="/favicon.ico" sizes="32x32" />
-<link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="manifest" href="/site.webmanifest" />
 <link rel="sitemap" href={sitemapUrl} />
 <link rel="alternate" type="application/rss+xml" title={`${siteConfig.name} Changelog`} href={rssUrl} />
@@ -132,6 +141,7 @@ const serializeJsonLd = (item: JsonLdSchema) => JSON.stringify(item).replaceAll(
 <meta property="og:url" content={canonicalUrl} />
 <meta property="og:locale" content={siteConfig.locale} />
 <meta property="og:image" content={imageUrl} />
+{imageType && <meta property="og:image:type" content={imageType} />}
 <meta property="og:image:alt" content={imageDescription} />
 <meta property="og:image:width" content={String(imageWidth)} />
 <meta property="og:image:height" content={String(imageHeight)} />
@@ -148,6 +158,7 @@ const serializeJsonLd = (item: JsonLdSchema) => JSON.stringify(item).replaceAll(
 <ClientRouter />
 <script>
 	import "../../scripts/copy-code";
+	import "../../scripts/theme-color";
 </script>
 {webAnalyticsToken && (
 	<script

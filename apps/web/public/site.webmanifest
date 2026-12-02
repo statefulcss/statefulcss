@@ -1,12 +1,12 @@
 {
 	"name": "Stateful CSS",
 	"short_name": "Stateful CSS",
-	"description": "The official website of Stateful CSS.",
+	"description": "A CSS methodology built on state management.",
 	"start_url": "/",
 	"scope": "/",
 	"display": "browser",
-	"background_color": "#0a0a0a",
-	"theme_color": "#0a0a0a",
+	"background_color": "#fcfcfc",
+	"theme_color": "#fcfcfc",
 	"icons": [
 		{
 			"src": "/android-chrome-192x192.png",
@@ -19,6 +19,18 @@
 			"sizes": "512x512",
 			"type": "image/png",
 			"purpose": "any"
+		},
+		{
+			"src": "/android-chrome-192x192.png",
+			"sizes": "192x192",
+			"type": "image/png",
+			"purpose": "maskable"
+		},
+		{
+			"src": "/android-chrome-512x512.png",
+			"sizes": "512x512",
+			"type": "image/png",
+			"purpose": "maskable"
 		}
 	]
 }

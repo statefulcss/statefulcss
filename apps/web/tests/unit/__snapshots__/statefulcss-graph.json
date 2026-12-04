@@ -1034,7 +1034,7 @@
 		},
 		{
 			"path": "src/components/content/Prose.astro",
-			"hash": "59d8c806155ed15d6fe4ed9a896afd4a4eee2a60921b350dae40fb20d66b8a51",
+			"hash": "bc5da0cde099e352ea6232e99133941ae7c82132de304ee52ea4d872df55cb00",
 			"components": [
 				{
 					"name": "content-prose",
@@ -2620,7 +2620,7 @@
 		},
 		{
 			"path": "src/styles/themes/base/color.css",
-			"hash": "e894aba130ea79b5755dc034513853eac15fa47f534ed70511b8b820c34f4664",
+			"hash": "706d0395696ed19786f23aa254998c9a25381c3996ecce8c35631986d9d5dda0",
 			"components": [],
 			"containers": [],
 			"tokens": [

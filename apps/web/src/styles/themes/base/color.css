@@ -17,7 +17,7 @@
 	--t-color-ring-focus: var(--t-color-brand);
 
 	--t-color-background-base: light-dark(oklch(0.99 0 0), oklch(0.16 0 0));
-	--t-color-foreground-base: light-dark(oklch(0.15 0 0), oklch(0.93 0 0));
+	--t-color-foreground-base: light-dark(oklch(0.15 0 0), oklch(0.88 0 0));
 
 	--t-color-selection-background: color-mix(in srgb, var(--t-color-brand), transparent 15%);
 	--t-color-selection-foreground: light-dark(black, var(--t-color-background-base));

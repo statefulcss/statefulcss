@@ -1,7 +1,41 @@
 ---
 title: Introduction
-summary: Learn about Stateful CSS
+summary: "Stateful CSS organizes styles the way state management organizes data: clear owners, explicit flow, and states you can read at a glance."
 status: published
 ---
 
-Stateful CSS is a CSS architecture methodology built on state management. Markup declares the state, variables resolve it, and each property is bound in one place. You can trace why any element looks and behaves the way it does, which keeps the CSS maintainable and the UI accessible. A Stylelint plugin checks the rules as you write.
+For over a decade, apps have been built on one idea: **UI is a function of state**.
+
+Stateful CSS brings that idea to styling.
+
+It's a methodology for vanilla CSS, built on modern features like custom properties, cascade layers, `:has()`, and `@scope`. There's nothing to install to start. Nothing ships to the browser but your stylesheets.
+
+When you want the rules checked, a Stylelint plugin and a CLI can do it, so the methodology doesn't rely on discipline alone. AI agents can follow it too.
+
+It works with any framework (including scoped styles for Astro, Svelte, and Vue).
+
+## The problem it solves
+
+CSS isn't stateful, but our interfaces are.
+
+Even a simple website needs a handful of interactive components, and various layouts with variants.
+
+One button can be hovered, pressed, disabled, or loading. In light or dark, on a phone or a desktop. Navigated through touch, a pointer, or a keyboard.
+
+What we call "edge cases" are mostly forgotten or impossible states. A disabled button shouldn't react to hover, a variant shouldn't override focus styles, but both happen. Accessibility is treated as an afterthought, instead of being integrated from the start.
+
+Avoiding the cascade is no solution; it's a symptom.
+
+What we need is a better system. Knowing when something changes: how that will affect the end result.
+
+A system with explicit inputs, boundaries, and rules.
+
+## Why now?
+
+CSS is declarative: you describe what each state looks like, and the browser applies it when the state changes.
+
+For many years CSS lacked what a system needs: variables, scoping, control over the cascade, and selectors that can read what's inside an element.
+
+Earlier methodologies worked around those limits. Most of those limits are gone. Now CSS has the right tools to build stateful systems instead of workarounds.
+
+Stateful CSS treats styling as part of state management.

@@ -17,10 +17,10 @@ export interface SidebarLink {
 }
 
 export const sidebar: SidebarGroup[] = [
-	{ label: "Get Started", pages: ["introduction", "thinking-in-states", "css-refresher"] },
+	{ label: "Get Started", pages: ["introduction"] },
 	{
 		label: "Principles",
-		pages: ["markup-defines-state", "bind-properties-once", "style-what-you-own"],
+		pages: ["markup-defines-state", "bind-properties-once", "style-what-you-own", "thinking-in-states"],
 	},
 	{
 		label: "Building Components",
@@ -36,6 +36,7 @@ export const sidebar: SidebarGroup[] = [
 	{
 		label: "Reference",
 		pages: [
+			"css-refresher",
 			"conformance",
 			{ id: "lint-rules", title: "Lint Rules", href: "/docs/lint-rules/" },
 			"glossary",

@@ -42,8 +42,8 @@ test.describe("content security policy", () => {
 
 	test("client-side navigation runs without violations", async ({ page }) => {
 		await page.goto("/");
-		await page.locator('a[href="/docs/"]').first().click();
-		await expect(page).toHaveURL(/\/docs\/$/);
+		await page.locator('a[href="/docs/introduction/"]').first().click();
+		await expect(page).toHaveURL(/\/docs\/introduction\/$/);
 		await page.locator("footer").getByRole("link", { name: "Privacy Policy" }).click();
 		await expect(page).toHaveURL(/\/privacy-policy\/$/);
 

@@ -28,13 +28,7 @@ export async function getOgImageDefinitions(): Promise<OgImageDefinition[]> {
 		defineOgImage("/changelog/", { title: "Changelog", variant: "content" }, { index: true }),
 	];
 
-	const home = docs.find((entry) => getDocsPath(entry.id) === "/docs/");
-	definitions.push(
-		defineOgImage("/docs/", { title: home?.data.title ?? "Docs", variant: "content" }, { index: true }),
-	);
-
 	for (const entry of docs) {
-		if (entry === home) continue;
 		definitions.push(defineOgImage(getDocsPath(entry.id), { title: entry.data.title, variant: "content" }));
 	}
 

@@ -4,11 +4,9 @@ import { render } from "astro:content";
 import Article from "@components/content/Article.astro";
 import ArticleHeader from "@components/content/ArticleHeader.astro";
 import PageNavigation from "@components/docs/PageNavigation.astro";
-import { siteConfig } from "@config/site";
 import DocsLayout from "@layouts/DocsLayout.astro";
 import { getOgImagePath } from "@og/templates";
 import {
-	getCollectionPageSchema,
 	getDocs,
 	getDocsEntrySchema,
 	getDocsPath,
@@ -20,30 +18,23 @@ import {
 
 export async function getStaticPaths() {
 	const entries = await getDocs();
-	const paths: { params: { slug?: string }; props: Props }[] = entries.filter(isBuilt).map((entry) => ({
-		params: { slug: getDocsPath(entry.id).slice("/docs/".length, -1) || undefined },
+	// /docs/ itself has no page: public/_redirects sends it to the Introduction.
+	return entries.filter(isBuilt).map((entry) => ({
+		params: { slug: getDocsPath(entry.id).slice("/docs/".length, -1) },
 		props: { entry, entries },
 	}));
-
-	// Until the Introduction is built, /docs/ still lists the pages, so links to it resolve.
-	if (!paths.some((path) => path.params.slug === undefined)) {
-		paths.push({ params: { slug: undefined }, props: { entry: undefined, entries } });
-	}
-
-	return paths;
 }
 
 interface Props {
-	entry?: DocsEntry;
+	entry: DocsEntry;
 	entries: DocsEntry[];
 }
 
 const { entry, entries } = Astro.props;
-const path = entry ? getDocsPath(entry.id) : "/docs/";
-const { Content, headings } = entry ? await render(entry) : { Content: undefined, headings: [] };
-const title = entry?.data.title ?? "Docs";
-const summary = entry?.data.summary ?? siteConfig.description;
-const sidebar = getSidebar(entries, entry?.id);
+const path = getDocsPath(entry.id);
+const { Content, headings } = await render(entry);
+const { title, summary } = entry.data;
+const sidebar = getSidebar(entries, entry.id);
 const pageNavigation = getPageNavigation(sidebar);
 ---
 
@@ -52,8 +43,8 @@ const pageNavigation = getPageNavigation(sidebar);
 	summary={summary}
 	sidebar={sidebar}
 	canonical={path}
-	image={getOgImagePath(path, { index: path === "/docs/" })}
-	schema={entry ? getDocsEntrySchema(entry) : [getCollectionPageSchema(path, title, summary)]}
+	image={getOgImagePath(path)}
+	schema={getDocsEntrySchema(entry)}
 >
 	<Article data-slot="article" headings={headings} labelledby="article-title" title={title}>
 		<ArticleHeader
@@ -61,9 +52,9 @@ const pageNavigation = getPageNavigation(sidebar);
 			data-slot="header"
 			title={title}
 			summary={summary}
-			draft={entry?.data.status === "draft"}
+			draft={entry.data.status === "draft"}
 		/>
-		{Content && <Content />}
+		<Content />
 		{(pageNavigation.previous || pageNavigation.next) && (
 			<PageNavigation
 				slot="navigation"

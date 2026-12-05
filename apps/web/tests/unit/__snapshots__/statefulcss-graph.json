@@ -162,7 +162,7 @@
 		},
 		{
 			"path": "src/components/app/Header.astro",
-			"hash": "39071e8995867014d407e75a38587f81bce0b113217fd9f51aa5b3207360fa9e",
+			"hash": "5bc19bef312f27fc165c65d5ad13dea462283ff78893a9cb3a8e0d525862f760",
 			"components": [
 				{
 					"name": "app-header",
@@ -1034,7 +1034,7 @@
 		},
 		{
 			"path": "src/components/content/Prose.astro",
-			"hash": "bc5da0cde099e352ea6232e99133941ae7c82132de304ee52ea4d872df55cb00",
+			"hash": "873d1e4cf3ae80bf704b0b4baab620d2ac515d5c35479e54c88dcb4b490e4732",
 			"components": [
 				{
 					"name": "content-prose",
@@ -1719,7 +1719,7 @@
 		},
 		{
 			"path": "src/pages/docs/[...slug].astro",
-			"hash": "ac60a5f4cfbcdc49a71c62ace40f151250f038a42dd859e5a408ed15cee93203",
+			"hash": "6c621361d9e1e412063df6bd4f82b01641339a4b5abbd3c6c8a8a45284999093",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -1746,7 +1746,7 @@
 		},
 		{
 			"path": "src/pages/index.astro",
-			"hash": "0469b4d020187cc7f975d8001a1ecd1ac3dc0c97abee214f0bd8b1ff6d086f15",
+			"hash": "c1929e2d7cae5cf476ad0d0d7620eadf09b8ff965a83596028a4d0da8f9408cc",
 			"components": [
 				{
 					"name": "home-hero",

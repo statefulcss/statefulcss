@@ -1,0 +1,4 @@
+# Cloudflare redirects: https://developers.cloudflare.com/workers/static-assets/redirects/
+
+# The docs have no home page yet, so /docs/ opens the Introduction. Temporary until one exists.
+/docs/ /docs/introduction/ 302

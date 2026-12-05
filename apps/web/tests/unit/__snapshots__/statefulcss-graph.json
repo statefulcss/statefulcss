@@ -1034,7 +1034,7 @@
 		},
 		{
 			"path": "src/components/content/Prose.astro",
-			"hash": "bc5da0cde099e352ea6232e99133941ae7c82132de304ee52ea4d872df55cb00",
+			"hash": "873d1e4cf3ae80bf704b0b4baab620d2ac515d5c35479e54c88dcb4b490e4732",
 			"components": [
 				{
 					"name": "content-prose",

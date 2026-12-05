@@ -2,7 +2,7 @@ export type JsonLdSchema = Record<string, unknown>;
 
 export const siteConfig = {
 	name: "Stateful CSS",
-	titleTemplate: "%s | Stateful CSS",
+	titleTemplate: "%s - Stateful CSS",
 	description:
 		"Write component CSS as a state system: markup declares the state, variables resolve it, and a linter checks the rules.",
 	url: "https://statefulcss.com",

@@ -9,7 +9,7 @@ const securityHeaders = {
 };
 
 test.describe("response headers", () => {
-	for (const path of ["/", "/docs/", "/robots.txt"]) {
+	for (const path of ["/", "/docs/introduction/", "/robots.txt"]) {
 		test(`${path} sends the security headers`, async ({ request }) => {
 			const headers = (await request.get(path)).headers();
 

@@ -14,7 +14,7 @@ test.describe("crawler files", () => {
 
 	test("the sitemap lists public pages only", async () => {
 		expect(routes).toEqual(
-			expect.arrayContaining(["/docs/", "/changelog/", "/legal-notice/", "/privacy-policy/"]),
+			expect.arrayContaining(["/docs/introduction/", "/changelog/", "/legal-notice/", "/privacy-policy/"]),
 		);
 		for (const route of routes) {
 			expect(route, "404 and dev-only pages stay out of the sitemap").not.toMatch(/404|og-preview/);

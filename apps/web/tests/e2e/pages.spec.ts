@@ -26,6 +26,13 @@ test.describe("pages", () => {
 		});
 	}
 
+	test("/docs/ redirects to the Introduction until the docs have a home page", async ({ request }) => {
+		const response = await request.get("/docs/", { maxRedirects: 0 });
+
+		expect(response.status()).toBe(302);
+		expect(new URL(response.headers().location ?? "", SITE_URL).pathname).toBe("/docs/introduction/");
+	});
+
 	test("unknown paths serve the 404 page with a 404 status and noindex", async ({ page }) => {
 		const response = await page.goto(missingRoute);
 

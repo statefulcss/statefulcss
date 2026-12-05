@@ -15,9 +15,6 @@ export type DocsEntry = CollectionEntry<"docs">;
 export type ChangelogEntry = CollectionEntry<"changelog">;
 export type LintRuleEntry = CollectionEntry<"lintRules">;
 
-/** The page /docs/ shows. */
-const DOCS_HOME = "introduction";
-
 /** Drafts are built and linked everywhere but production. */
 export const showDrafts = !isProductionSite;
 
@@ -36,7 +33,7 @@ export interface SidebarSection {
 }
 
 export function getDocsPath(id: string): string {
-	return id === DOCS_HOME ? "/docs/" : `/docs/${id}/`;
+	return `/docs/${id}/`;
 }
 
 export function isBuilt(entry: DocsEntry): boolean {
@@ -108,8 +105,7 @@ export function getCollectionPageSchema(path: string, title: string, description
 
 export function getDocsEntrySchema(entry: DocsEntry): JsonLdSchema[] {
 	const path = getDocsPath(entry.id);
-	const crumbs = path === "/docs/" ? [] : [{ name: entry.data.title, path }];
-	return getArticleSchema(path, entry.data.title, entry.data.summary, crumbs);
+	return getArticleSchema(path, entry.data.title, entry.data.summary, [{ name: entry.data.title, path }]);
 }
 
 export function getLintRuleSchema(rule: LintRuleEntry): JsonLdSchema[] {

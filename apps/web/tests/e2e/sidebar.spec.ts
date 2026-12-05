@@ -6,7 +6,7 @@ const LINKS = `${SIDEBAR} a[href]`;
 // Short enough that the sidebar scrolls, even with only a few pages.
 test.use({ viewport: { width: 1280, height: 300 } });
 
-const START = "/docs/";
+const START = "/docs/introduction/";
 
 // Whether the current link sits inside the sidebar's visible area, outside both fades.
 function currentLinkIsClear(page: Page): Promise<boolean> {

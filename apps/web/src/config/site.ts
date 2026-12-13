@@ -9,6 +9,7 @@ export const siteConfig = {
 	url: "https://statefulcss.com",
 	locale: "en_US",
 	language: "en",
+	twitter: { site: "@statefulcss", creator: "@omerbalyali" },
 	author: {
 		name: "Stateful CSS",
 		url: "https://statefulcss.com",

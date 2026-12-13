@@ -153,7 +153,7 @@
 		},
 		{
 			"path": "src/components/app/Head.astro",
-			"hash": "5713cdd344fbbdab35226fd4d18411c8419142c675cbf47056e5639ef7dff8d2",
+			"hash": "1a760feb53c89d96548d1992cb40319cdc97ce69dfae67c8d5b3b7d4eb548536",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -1403,6 +1403,226 @@
 			"unknowns": []
 		},
 		{
+			"path": "src/components/og/OgCard.astro",
+			"hash": "c6e5313bcccc2e50d72dea807c8144dc05f4ca127ae960dea7a41139512376ac",
+			"components": [
+				{
+					"name": "og-card",
+					"nameFrom": "tag",
+					"identity": {
+						"kind": "attribute",
+						"value": "og-card"
+					},
+					"isolation": "scoped",
+					"rootBlocks": [
+						{
+							"identity": {
+								"kind": "attribute",
+								"value": "og-card"
+							},
+							"isolation": "scoped",
+							"tagged": true,
+							"at": {
+								"file": "src/components/og/OgCard.astro",
+								"line": 48,
+								"column": 3,
+								"endLine": 48,
+								"endColumn": 29
+							}
+						}
+					],
+					"scopes": [
+						{
+							"rootKind": "attribute",
+							"at": {
+								"file": "src/components/og/OgCard.astro",
+								"line": 96,
+								"column": 10,
+								"endLine": 96,
+								"endColumn": 69
+							}
+						}
+					],
+					"doc": {
+						"title": "OG Card",
+						"queries": [],
+						"sets": [],
+						"reads": [],
+						"tags": [
+							{
+								"name": "component",
+								"value": "og-card"
+							}
+						],
+						"at": {
+							"file": "src/components/og/OgCard.astro",
+							"line": 44,
+							"column": 3,
+							"endLine": 47,
+							"endColumn": 6
+						}
+					},
+					"componentVariables": [],
+					"componentVariableWrites": [],
+					"queryVariables": [],
+					"styleQueries": [],
+					"incomplete": [],
+					"attributes": [
+						{
+							"on": {
+								"kind": "root"
+							},
+							"name": "data-variant",
+							"kind": "variant",
+							"presence": false,
+							"values": [
+								"home"
+							],
+							"open": false,
+							"at": [
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 83,
+									"column": 5,
+									"endLine": 83,
+									"endColumn": 26
+								}
+							]
+						},
+						{
+							"on": {
+								"kind": "part",
+								"name": "title"
+							},
+							"name": "data-length",
+							"kind": "variant",
+							"presence": false,
+							"values": [
+								"medium",
+								"long"
+							],
+							"open": false,
+							"at": [
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 135,
+									"column": 6,
+									"endLine": 135,
+									"endColumn": 28
+								},
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 139,
+									"column": 6,
+									"endLine": 139,
+									"endColumn": 26
+								}
+							]
+						}
+					],
+					"pseudoStates": [],
+					"parts": [
+						{
+							"name": "mark",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 97,
+									"column": 4,
+									"endLine": 97,
+									"endColumn": 22
+								}
+							]
+						},
+						{
+							"name": "header",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 102,
+									"column": 4,
+									"endLine": 102,
+									"endColumn": 24
+								}
+							]
+						},
+						{
+							"name": "lockup",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 103,
+									"column": 4,
+									"endLine": 103,
+									"endColumn": 24
+								}
+							]
+						},
+						{
+							"name": "name",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 110,
+									"column": 4,
+									"endLine": 110,
+									"endColumn": 22
+								}
+							]
+						},
+						{
+							"name": "tagline",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 116,
+									"column": 4,
+									"endLine": 116,
+									"endColumn": 25
+								}
+							]
+						},
+						{
+							"name": "domain",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 117,
+									"column": 4,
+									"endLine": 117,
+									"endColumn": 24
+								}
+							]
+						},
+						{
+							"name": "title",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 122,
+									"column": 4,
+									"endLine": 122,
+									"endColumn": 23
+								}
+							]
+						}
+					],
+					"slots": []
+				}
+			],
+			"containers": [],
+			"tokens": [],
+			"globalQueryVariables": [],
+			"unknowns": []
+		},
+		{
 			"path": "src/components/ui/Button.astro",
 			"hash": "5209dd26ee244e917c07b2ca8c22ee170d446a7b0316686e537a38cc7901efc5",
 			"components": [
@@ -1556,34 +1776,64 @@
 		},
 		{
 			"path": "src/pages/[...ogPreview].astro",
-			"hash": "45e6ec377eadf19c4a7a6660304e065e857e7173afd8afe5a29f5f25f77bdfe4",
+			"hash": "60ce51f9b4d413a11b4fc0edfd842c11ab50a2531f87cba2aa5fa24239bcbacf",
 			"components": [
 				{
-					"name": "grid",
-					"nameFrom": "class",
+					"name": "og-preview",
+					"nameFrom": "tag",
 					"identity": {
-						"kind": "class",
-						"className": "grid"
+						"kind": "attribute",
+						"value": "og-preview"
 					},
 					"isolation": "scoped",
 					"rootBlocks": [
 						{
 							"identity": {
-								"kind": "class",
-								"className": "grid"
+								"kind": "attribute",
+								"value": "og-preview"
 							},
 							"isolation": "scoped",
-							"tagged": false,
+							"tagged": true,
 							"at": {
 								"file": "src/pages/[...ogPreview].astro",
-								"line": 123,
-								"column": 4,
-								"endLine": 123,
-								"endColumn": 9
+								"line": 75,
+								"column": 3,
+								"endLine": 75,
+								"endColumn": 32
 							}
 						}
 					],
-					"scopes": [],
+					"scopes": [
+						{
+							"rootKind": "attribute",
+							"at": {
+								"file": "src/pages/[...ogPreview].astro",
+								"line": 82,
+								"column": 10,
+								"endLine": 82,
+								"endColumn": 72
+							}
+						}
+					],
+					"doc": {
+						"title": "OG Preview",
+						"queries": [],
+						"sets": [],
+						"reads": [],
+						"tags": [
+							{
+								"name": "component",
+								"value": "og-preview"
+							}
+						],
+						"at": {
+							"file": "src/pages/[...ogPreview].astro",
+							"line": 71,
+							"column": 3,
+							"endLine": 74,
+							"endColumn": 6
+						}
+					},
 					"componentVariables": [],
 					"componentVariableWrites": [],
 					"queryVariables": [],
@@ -1591,115 +1841,73 @@
 					"incomplete": [],
 					"attributes": [],
 					"pseudoStates": [],
-					"parts": [],
-					"slots": []
-				},
-				{
-					"name": "card",
-					"nameFrom": "class",
-					"identity": {
-						"kind": "class",
-						"className": "card"
-					},
-					"isolation": "scoped",
-					"rootBlocks": [
+					"parts": [
 						{
-							"identity": {
-								"kind": "class",
-								"className": "card"
-							},
-							"isolation": "scoped",
-							"tagged": false,
-							"at": {
-								"file": "src/pages/[...ogPreview].astro",
-								"line": 130,
-								"column": 4,
-								"endLine": 130,
-								"endColumn": 9
-							}
+							"name": "section",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/pages/[...ogPreview].astro",
+									"line": 83,
+									"column": 4,
+									"endLine": 83,
+									"endColumn": 25
+								}
+							]
+						},
+						{
+							"name": "grid",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/pages/[...ogPreview].astro",
+									"line": 89,
+									"column": 4,
+									"endLine": 89,
+									"endColumn": 22
+								}
+							]
+						},
+						{
+							"name": "item",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/pages/[...ogPreview].astro",
+									"line": 95,
+									"column": 4,
+									"endLine": 95,
+									"endColumn": 22
+								}
+							]
+						},
+						{
+							"name": "frame",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/pages/[...ogPreview].astro",
+									"line": 101,
+									"column": 4,
+									"endLine": 101,
+									"endColumn": 23
+								}
+							]
+						},
+						{
+							"name": "caption",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/pages/[...ogPreview].astro",
+									"line": 106,
+									"column": 4,
+									"endLine": 106,
+									"endColumn": 25
+								}
+							]
 						}
 					],
-					"scopes": [],
-					"componentVariables": [],
-					"componentVariableWrites": [],
-					"queryVariables": [],
-					"styleQueries": [],
-					"incomplete": [],
-					"attributes": [],
-					"pseudoStates": [],
-					"parts": [],
-					"slots": []
-				},
-				{
-					"name": "frame",
-					"nameFrom": "class",
-					"identity": {
-						"kind": "class",
-						"className": "frame"
-					},
-					"isolation": "scoped",
-					"rootBlocks": [
-						{
-							"identity": {
-								"kind": "class",
-								"className": "frame"
-							},
-							"isolation": "scoped",
-							"tagged": false,
-							"at": {
-								"file": "src/pages/[...ogPreview].astro",
-								"line": 143,
-								"column": 4,
-								"endLine": 143,
-								"endColumn": 10
-							}
-						}
-					],
-					"scopes": [],
-					"componentVariables": [],
-					"componentVariableWrites": [],
-					"queryVariables": [],
-					"styleQueries": [],
-					"incomplete": [],
-					"attributes": [],
-					"pseudoStates": [],
-					"parts": [],
-					"slots": []
-				},
-				{
-					"name": "meta",
-					"nameFrom": "class",
-					"identity": {
-						"kind": "class",
-						"className": "meta"
-					},
-					"isolation": "scoped",
-					"rootBlocks": [
-						{
-							"identity": {
-								"kind": "class",
-								"className": "meta"
-							},
-							"isolation": "scoped",
-							"tagged": false,
-							"at": {
-								"file": "src/pages/[...ogPreview].astro",
-								"line": 158,
-								"column": 4,
-								"endLine": 158,
-								"endColumn": 9
-							}
-						}
-					],
-					"scopes": [],
-					"componentVariables": [],
-					"componentVariableWrites": [],
-					"queryVariables": [],
-					"styleQueries": [],
-					"incomplete": [],
-					"attributes": [],
-					"pseudoStates": [],
-					"parts": [],
 					"slots": []
 				}
 			],
@@ -1710,7 +1918,7 @@
 		},
 		{
 			"path": "src/pages/changelog/index.astro",
-			"hash": "befd7504e9a5514053cf5681c67aa3c989f37a31c21141d37733385261da943b",
+			"hash": "66951b221e13d43896b864626326d26adb2232647d7cd2cd2b6219c27d6151dc",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -1719,7 +1927,7 @@
 		},
 		{
 			"path": "src/pages/docs/[...slug].astro",
-			"hash": "6c621361d9e1e412063df6bd4f82b01641339a4b5abbd3c6c8a8a45284999093",
+			"hash": "a931fbf0665e0d278bebfbccfca9a47c0a0192c559cc46a1e0714de5636568e5",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -1728,7 +1936,7 @@
 		},
 		{
 			"path": "src/pages/docs/lint-rules/[rule].astro",
-			"hash": "f11ea5fd681f3a9741cce56e59f1ec1d04ef7de45952d54d77b85738f7201e05",
+			"hash": "66f0547bb850ac06607f7270a3bece14cee20edd8d9388cd94024eae36a5e3eb",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -1737,7 +1945,7 @@
 		},
 		{
 			"path": "src/pages/docs/lint-rules/index.astro",
-			"hash": "921a8518f2e9119e57b3f1977bc92fa646b2d2fd82c871e1bb5efde5f3f71f92",
+			"hash": "aab6c12a07489027f67f4678e2f14da98316a8821c1a5666b47e916d80e1c44a",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -1836,6 +2044,15 @@
 					"slots": []
 				}
 			],
+			"containers": [],
+			"tokens": [],
+			"globalQueryVariables": [],
+			"unknowns": []
+		},
+		{
+			"path": "src/pages/og-card/[...slug].astro",
+			"hash": "36e3a4d805b4f4e6172745be375994285093bdfcbfe5f626a986fae284c13e3f",
+			"components": [],
 			"containers": [],
 			"tokens": [],
 			"globalQueryVariables": [],
@@ -2620,7 +2837,7 @@
 		},
 		{
 			"path": "src/styles/themes/base/color.css",
-			"hash": "706d0395696ed19786f23aa254998c9a25381c3996ecce8c35631986d9d5dda0",
+			"hash": "09536faea6e758f723b9a20b76b6bd05f5990b00980e1bee894e2ed977cb080e",
 			"components": [],
 			"containers": [],
 			"tokens": [
@@ -2641,7 +2858,7 @@
 						"line": 14,
 						"column": 2,
 						"endLine": 14,
-						"endColumn": 40
+						"endColumn": 37
 					}
 				},
 				{
@@ -2651,7 +2868,7 @@
 						"line": 15,
 						"column": 2,
 						"endLine": 15,
-						"endColumn": 54
+						"endColumn": 43
 					}
 				},
 				{
@@ -5260,6 +5477,366 @@
 			}
 		},
 		{
+			"name": "og-card",
+			"definitions": [
+				{
+					"file": "src/components/og/OgCard.astro",
+					"index": 0
+				}
+			],
+			"whole": {
+				"name": "og-card",
+				"nameFrom": "tag",
+				"identity": {
+					"kind": "attribute",
+					"value": "og-card"
+				},
+				"isolation": "scoped",
+				"rootBlocks": [
+					{
+						"identity": {
+							"kind": "attribute",
+							"value": "og-card"
+						},
+						"isolation": "scoped",
+						"tagged": true,
+						"at": {
+							"file": "src/components/og/OgCard.astro",
+							"line": 48,
+							"column": 3,
+							"endLine": 48,
+							"endColumn": 29
+						}
+					}
+				],
+				"scopes": [
+					{
+						"rootKind": "attribute",
+						"at": {
+							"file": "src/components/og/OgCard.astro",
+							"line": 96,
+							"column": 10,
+							"endLine": 96,
+							"endColumn": 69
+						}
+					}
+				],
+				"doc": {
+					"title": "OG Card",
+					"queries": [],
+					"sets": [],
+					"reads": [],
+					"tags": [
+						{
+							"name": "component",
+							"value": "og-card"
+						}
+					],
+					"at": {
+						"file": "src/components/og/OgCard.astro",
+						"line": 44,
+						"column": 3,
+						"endLine": 47,
+						"endColumn": 6
+					}
+				},
+				"componentVariables": [],
+				"componentVariableWrites": [],
+				"queryVariables": [],
+				"styleQueries": [],
+				"incomplete": [],
+				"attributes": [
+					{
+						"on": {
+							"kind": "root"
+						},
+						"name": "data-variant",
+						"kind": "variant",
+						"presence": false,
+						"values": [
+							"home"
+						],
+						"open": false,
+						"at": [
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 83,
+								"column": 5,
+								"endLine": 83,
+								"endColumn": 26
+							}
+						]
+					},
+					{
+						"on": {
+							"kind": "part",
+							"name": "title"
+						},
+						"name": "data-length",
+						"kind": "variant",
+						"presence": false,
+						"values": [
+							"medium",
+							"long"
+						],
+						"open": false,
+						"at": [
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 135,
+								"column": 6,
+								"endLine": 135,
+								"endColumn": 28
+							},
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 139,
+								"column": 6,
+								"endLine": 139,
+								"endColumn": 26
+							}
+						]
+					}
+				],
+				"pseudoStates": [],
+				"parts": [
+					{
+						"name": "mark",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 97,
+								"column": 4,
+								"endLine": 97,
+								"endColumn": 22
+							}
+						]
+					},
+					{
+						"name": "header",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 102,
+								"column": 4,
+								"endLine": 102,
+								"endColumn": 24
+							}
+						]
+					},
+					{
+						"name": "lockup",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 103,
+								"column": 4,
+								"endLine": 103,
+								"endColumn": 24
+							}
+						]
+					},
+					{
+						"name": "name",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 110,
+								"column": 4,
+								"endLine": 110,
+								"endColumn": 22
+							}
+						]
+					},
+					{
+						"name": "tagline",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 116,
+								"column": 4,
+								"endLine": 116,
+								"endColumn": 25
+							}
+						]
+					},
+					{
+						"name": "domain",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 117,
+								"column": 4,
+								"endLine": 117,
+								"endColumn": 24
+							}
+						]
+					},
+					{
+						"name": "title",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 122,
+								"column": 4,
+								"endLine": 122,
+								"endColumn": 23
+							}
+						]
+					}
+				],
+				"slots": []
+			}
+		},
+		{
+			"name": "og-preview",
+			"definitions": [
+				{
+					"file": "src/pages/[...ogPreview].astro",
+					"index": 0
+				}
+			],
+			"whole": {
+				"name": "og-preview",
+				"nameFrom": "tag",
+				"identity": {
+					"kind": "attribute",
+					"value": "og-preview"
+				},
+				"isolation": "scoped",
+				"rootBlocks": [
+					{
+						"identity": {
+							"kind": "attribute",
+							"value": "og-preview"
+						},
+						"isolation": "scoped",
+						"tagged": true,
+						"at": {
+							"file": "src/pages/[...ogPreview].astro",
+							"line": 75,
+							"column": 3,
+							"endLine": 75,
+							"endColumn": 32
+						}
+					}
+				],
+				"scopes": [
+					{
+						"rootKind": "attribute",
+						"at": {
+							"file": "src/pages/[...ogPreview].astro",
+							"line": 82,
+							"column": 10,
+							"endLine": 82,
+							"endColumn": 72
+						}
+					}
+				],
+				"doc": {
+					"title": "OG Preview",
+					"queries": [],
+					"sets": [],
+					"reads": [],
+					"tags": [
+						{
+							"name": "component",
+							"value": "og-preview"
+						}
+					],
+					"at": {
+						"file": "src/pages/[...ogPreview].astro",
+						"line": 71,
+						"column": 3,
+						"endLine": 74,
+						"endColumn": 6
+					}
+				},
+				"componentVariables": [],
+				"componentVariableWrites": [],
+				"queryVariables": [],
+				"styleQueries": [],
+				"incomplete": [],
+				"attributes": [],
+				"pseudoStates": [],
+				"parts": [
+					{
+						"name": "section",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/pages/[...ogPreview].astro",
+								"line": 83,
+								"column": 4,
+								"endLine": 83,
+								"endColumn": 25
+							}
+						]
+					},
+					{
+						"name": "grid",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/pages/[...ogPreview].astro",
+								"line": 89,
+								"column": 4,
+								"endLine": 89,
+								"endColumn": 22
+							}
+						]
+					},
+					{
+						"name": "item",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/pages/[...ogPreview].astro",
+								"line": 95,
+								"column": 4,
+								"endLine": 95,
+								"endColumn": 22
+							}
+						]
+					},
+					{
+						"name": "frame",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/pages/[...ogPreview].astro",
+								"line": 101,
+								"column": 4,
+								"endLine": 101,
+								"endColumn": 23
+							}
+						]
+					},
+					{
+						"name": "caption",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/pages/[...ogPreview].astro",
+								"line": 106,
+								"column": 4,
+								"endLine": 106,
+								"endColumn": 25
+							}
+						]
+					}
+				],
+				"slots": []
+			}
+		},
+		{
 			"name": "outline",
 			"definitions": [
 				{
@@ -6368,7 +6945,7 @@
 					"line": 14,
 					"column": 2,
 					"endLine": 14,
-					"endColumn": 40
+					"endColumn": 37
 				}
 			]
 		},
@@ -6380,7 +6957,7 @@
 					"line": 15,
 					"column": 2,
 					"endLine": 15,
-					"endColumn": 54
+					"endColumn": 43
 				}
 			]
 		},

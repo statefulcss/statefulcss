@@ -17,7 +17,7 @@ test.describe("crawler files", () => {
 			expect.arrayContaining(["/docs/introduction/", "/changelog/", "/legal-notice/", "/privacy-policy/"]),
 		);
 		for (const route of routes) {
-			expect(route, "404 and dev-only pages stay out of the sitemap").not.toMatch(/404|og-preview/);
+			expect(route, "404 and dev-only pages stay out of the sitemap").not.toMatch(/404|og-preview|og-card/);
 		}
 	});
 

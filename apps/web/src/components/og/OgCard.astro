@@ -1,0 +1,187 @@
+---
+import { getOgTitleLength, type OgCardVariant } from "@og/cards";
+
+import OgMark from "./OgMark.astro";
+
+interface Props {
+	variant: OgCardVariant;
+	title: string;
+	tagline?: string;
+}
+
+const { variant, title, tagline } = Astro.props;
+---
+
+<div data-component="og-card" data-variant={variant}>
+	{variant === "home" ? (
+		<>
+			<div data-part="lockup">
+				<OgMark data-part="mark" />
+				<p data-part="wordmark">{title}</p>
+			</div>
+			{tagline && <p data-part="tagline">{tagline}</p>}
+		</>
+	) : (
+		<>
+			<div data-part="header">
+				<OgMark data-part="mark" />
+				<p data-part="domain">statefulcss.com</p>
+			</div>
+			<p data-part="title" data-length={getOgTitleLength(title)}>
+				<span data-part="title-text">{title}</span>
+			</p>
+		</>
+	)}
+</div>
+
+<style>
+	@layer components {
+		/**
+		 * OG Card
+		 * @component og-card
+		 */
+		[data-component="og-card"] {
+			--s-justify-content: space-between;
+			--s-align-items: stretch;
+			--s-gap: 0;
+			--p-mark-block-size: 72px;
+			--p-before-fade: linear-gradient(to top, oklch(0 0 0), transparent 70%);
+
+			/* The images are dark whatever scheme the page or the browser uses. */
+			color-scheme: dark;
+			position: relative;
+			isolation: isolate;
+			display: flex;
+			flex-direction: column;
+			justify-content: var(--s-justify-content);
+			align-items: var(--s-align-items);
+			gap: var(--s-gap);
+			inline-size: 1200px;
+			block-size: 630px;
+			padding: 100px;
+			overflow: hidden;
+			background-color: var(--t-color-background-open-graph-image);
+			color: var(--t-color-foreground-base);
+
+			/* The pattern: the mark repeated as a mask over a flat color, faded by a gradient mask. */
+			&::before {
+				content: "";
+				position: absolute;
+				inset: 0;
+				z-index: -1;
+				background-color: color-mix(in srgb, currentcolor, transparent 88%);
+				mask-image: url("../../assets/og/pattern-tile.svg"), var(--p-before-fade);
+				mask-size:
+					16px 16px,
+					100% 100%;
+				mask-repeat: repeat, no-repeat;
+				mask-composite: intersect;
+			}
+
+			&[data-variant="home"] {
+				--s-justify-content: center;
+				--s-align-items: center;
+				--s-gap: 1.75rem;
+				--p-mark-block-size: 68px;
+				--p-before-fade: linear-gradient(
+					to bottom,
+					oklch(0 0 0),
+					transparent 30%,
+					transparent 70%,
+					oklch(0 0 0)
+				);
+			}
+		}
+
+		@scope ([data-component="og-card"]) to (:global([data-component])) {
+			[data-part="mark"] {
+				block-size: var(--p-mark-block-size);
+				fill: var(--t-color-brand);
+			}
+
+			/* Home */
+			[data-part="lockup"] {
+				display: flex;
+				align-items: center;
+				gap: 44px;
+			}
+
+			[data-part="wordmark"] {
+				font-size: 5.875rem;
+				font-weight: var(--t-font-weight-600);
+				color: var(--t-color-brand);
+				line-height: 1;
+				letter-spacing: var(--t-font-letter-spacing-tight);
+				margin-block-start: -0.25rem;
+			}
+
+			[data-part="tagline"] {
+				font-size: 2.475rem;
+				font-weight: var(--t-font-weight-600);
+				letter-spacing: var(--t-font-letter-spacing-base);
+				text-align: end;
+				inline-size: 640px;
+				margin-block-start: -1rem;
+			}
+
+			/* Page */
+			[data-part="header"] {
+				display: flex;
+				align-items: center;
+				justify-content: space-between;
+				gap: 32px;
+			}
+
+			[data-part="domain"] {
+				font-size: 1.875rem;
+				font-weight: var(--t-font-weight-600);
+				color: color-mix(in oklab, currentcolor, transparent 20%);
+				margin-block-start: -2.875rem;
+			}
+
+			[data-part="title"] {
+				--s-font-size: 4rem;
+
+				display: flex;
+				align-self: start;
+				align-items: center;
+				gap: 0.375em;
+				border-radius: var(--t-radius-full);
+				line-height: 1.875;
+				block-size: 1lh;
+				letter-spacing: var(--t-font-letter-spacing-tight);
+				padding-inline-start: calc(0.5lh - 0.518ex);
+				padding-inline-end: 1em;
+				margin-inline-start: calc(0.518ex - 0.5lh);
+				margin-block-end: 1.5rem;
+				background-color: var(--t-color-brand);
+				font-size: var(--s-font-size);
+				font-weight: var(--t-font-weight-600);
+				white-space: nowrap;
+				color: var(--t-color-background-open-graph-image);
+
+				&::before {
+					content: "";
+					flex: none;
+					inline-size: 1.036ex;
+					block-size: 1.036ex;
+					border-radius: 50%;
+					background-color: currentcolor;
+				}
+
+				&[data-length="medium"] {
+					--s-font-size: 2rem;
+				}
+
+				&[data-length="long"] {
+					--s-font-size: 2.65rem;
+				}
+			}
+
+			[data-part="title-text"] {
+				text-box: trim-both cap alphabetic;
+				margin-block-end: 0.07em;
+			}
+		}
+	}
+</style>

@@ -1,0 +1,45 @@
+---
+// One Open Graph card as a page. The build saves it as a PNG and then deletes the page (integrations/og-images.ts);
+// in development, the preview shows it in a frame.
+import "@styles/index.css";
+import { Font } from "astro:assets";
+
+import OgCard from "@components/og/OgCard.astro";
+import { getOgCards, getOgCardSlug, ogPreviewSamples, type OgCard as Card } from "@og/cards";
+
+export async function getStaticPaths() {
+	// eslint-disable-next-line turbo/no-undeclared-env-vars -- Astro provides PROD as a built-in environment flag.
+	const cards = [...(await getOgCards()), ...(import.meta.env.PROD ? [] : ogPreviewSamples)];
+
+	return cards.map((card) => ({ params: { slug: getOgCardSlug(card.imagePath) }, props: { card } }));
+}
+
+interface Props {
+	card: Card;
+}
+
+const { card } = Astro.props;
+---
+
+<!doctype html>
+<html lang="en" data-scheme="dark" data-theme="base">
+	<head>
+		<meta charset="UTF-8" />
+		<meta name="robots" content="noindex, nofollow" />
+		<style is:inline>
+			@layer reset, base, themes, components, utilities;
+		</style>
+		<title>{card.title}</title>
+		<Font cssVariable="--font-switzer" preload />
+	</head>
+	<body>
+		<OgCard variant={card.variant} title={card.title} tagline={card.tagline} />
+	</body>
+</html>
+
+<style>
+	/* A card page never scrolls, and the image is the whole viewport: no gutter kept for a scrollbar. */
+	:global(html) {
+		scrollbar-gutter: auto;
+	}
+</style>

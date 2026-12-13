@@ -17,9 +17,6 @@ catalog:
 engineStrict: true
 minimumReleaseAge: 1440
 minimumReleaseAgeStrict: true
-overrides:
-  # satori pins fflate 0.7.3 (GHSA-px8p-9vwx-vf98); 0.7.5 is the fixed 0.7 release.
-  "fflate@<0.7.5": ^0.7.5
 packages:
   - apps/*
   - packages/*

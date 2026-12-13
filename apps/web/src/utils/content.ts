@@ -11,6 +11,13 @@ import {
 	type JsonLdSchema,
 } from "@config/site";
 
+export const lintRulesIndex = {
+	path: "/docs/lint-rules/",
+	title: "Lint Rules",
+	summary:
+		"Every rule in the Stateful CSS Stylelint plugin: what it checks, how severe it is, and whether it can fix.",
+} as const;
+
 export type DocsEntry = CollectionEntry<"docs">;
 export type ChangelogEntry = CollectionEntry<"changelog">;
 export type LintRuleEntry = CollectionEntry<"lintRules">;

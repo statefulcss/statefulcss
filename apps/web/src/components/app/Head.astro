@@ -14,6 +14,7 @@ import {
 	type JsonLdSchema,
 } from "@config/site";
 import { getOgImagePath } from "@og/cards";
+import { getMarkdownPages } from "@utils/markdown-pages";
 
 interface Props {
 	title?: string;
@@ -52,6 +53,7 @@ const pageTitle = formatPageTitle(title);
 const robotsContent = isProductionSite ? robots : "noindex, nofollow, noarchive";
 const siteUrl = getSiteUrl();
 const canonicalUrl = toCanonicalUrl(canonical);
+const markdown = (await getMarkdownPages()).get(canonicalUrl);
 const rssUrl = toAbsoluteUrl(siteConfig.rssPath).toString();
 const sitemapUrl = toAbsoluteUrl(siteConfig.sitemapPath).toString();
 const imageUrl = toAbsoluteUrl(image).toString();
@@ -134,6 +136,7 @@ const serializeJsonLd = (item: JsonLdSchema) => JSON.stringify(item).replaceAll(
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="manifest" href="/site.webmanifest" />
+{markdown && <link rel="alternate" type="text/markdown" href={markdown.markdownUrl} />}
 <link rel="sitemap" href={sitemapUrl} />
 <link rel="alternate" type="application/rss+xml" title={`${siteConfig.name} Changelog`} href={rssUrl} />
 <meta property="og:site_name" content={siteConfig.name} />

@@ -14,6 +14,8 @@ const docs = defineCollection({
 		summary: z.string(),
 		/** Drafts are built everywhere but production, where the sidebar lists them unlinked. */
 		status: z.enum(["draft", "published"]),
+		/** A public URL reserved for a guide that isn't ready for Markdown export. */
+		placeholder: z.boolean().optional(),
 	}),
 });
 

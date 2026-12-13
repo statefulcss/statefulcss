@@ -7,12 +7,15 @@ import PageNavigation from "@components/docs/PageNavigation.astro";
 import DocsLayout from "@layouts/DocsLayout.astro";
 import { getRulePath } from "@loaders/lint-rules";
 import { getOgImagePath } from "@og/cards";
-import { getCollectionPageSchema, getDocs, getPageNavigation, getSidebar } from "@utils/content";
+import {
+	getCollectionPageSchema,
+	getDocs,
+	getPageNavigation,
+	getSidebar,
+	lintRulesIndex,
+} from "@utils/content";
 
-const path = "/docs/lint-rules/";
-const title = "Lint Rules";
-const summary =
-	"Every rule in the Stateful CSS Stylelint plugin: what it checks, how severe it is, and whether it can fix.";
+const { path, title, summary } = lintRulesIndex;
 const rules = (await getCollection("lintRules")).sort((a, b) => a.data.order - b.data.order);
 const sidebar = getSidebar(await getDocs(), "lint-rules");
 const pageNavigation = getPageNavigation(sidebar);

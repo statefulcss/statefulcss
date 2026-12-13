@@ -153,7 +153,7 @@
 		},
 		{
 			"path": "src/components/app/Head.astro",
-			"hash": "0886f162027134ff1688c3a684be27962854473fb67d1fec3bcfad3075b26c61",
+			"hash": "dea3f0b98c78943dd353970b9b4ba6492d08a00de4f78204702b8359452799e9",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -2039,7 +2039,7 @@
 		},
 		{
 			"path": "src/pages/docs/lint-rules/index.astro",
-			"hash": "aab6c12a07489027f67f4678e2f14da98316a8821c1a5666b47e916d80e1c44a",
+			"hash": "d3ae9b6e932c6e0e28a8b25edb1c29b068d0150d24ba563ff80428257ccbdfdf",
 			"components": [],
 			"containers": [],
 			"tokens": [],

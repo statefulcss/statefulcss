@@ -53,14 +53,26 @@ export default function ogImages(): AstroIntegration {
 							const page = await context.newPage();
 							for (let slug = queue.shift(); slug !== undefined; slug = queue.shift()) {
 								await page.goto(`${origin}/${CARD_FOLDER}/${slug}/`, { waitUntil: "load" });
-								// A card saved before its fonts load would show a fallback font.
-								const failed = await page.evaluate(async () => {
+								// A card saved before its fonts load would show a fallback font. Each font the card's text
+								// asks for first must have loaded. Fallback faces may fail: Astro's size-matched fallbacks
+								// read local fonts, such as Arial, that a Linux machine doesn't have.
+								const missing = await page.evaluate(async () => {
 									await document.fonts.ready;
-									return [...document.fonts]
-										.filter((font) => font.status === "error")
-										.map((font) => font.family);
+									const unquote = (family: string) => family.trim().replace(/^["']|["']$/g, "");
+									const loaded = new Set(
+										[...document.fonts]
+											.filter((font) => font.status === "loaded")
+											.map((font) => unquote(font.family)),
+									);
+									const card = document.querySelector('[data-component="og-card"]');
+									const used = new Set(
+										[...(card?.querySelectorAll("*") ?? [])]
+											.filter((element) => element.textContent?.trim())
+											.map((element) => unquote(getComputedStyle(element).fontFamily.split(",")[0] ?? "")),
+									);
+									return [...used].filter((family) => !loaded.has(family));
 								});
-								if (failed.length > 0) throw new Error(`${slug}: fonts failed to load: ${failed.join(", ")}`);
+								if (missing.length > 0) throw new Error(`${slug}: fonts didn't load: ${missing.join(", ")}`);
 
 								// The image is the viewport, so the card must fill it exactly, with nothing to scroll.
 								const size = await page.evaluate(() => {

@@ -67,12 +67,17 @@ test.describe("pages", () => {
 		expect((await request.get("/__og-preview/")).status()).toBe(404);
 	});
 
-	test("/docs/ redirects to the Introduction until the docs have a home page", async ({ request }) => {
-		const response = await request.get("/docs/", { maxRedirects: 0 });
-
-		expect(response.status()).toBe(302);
-		expect(new URL(response.headers().location ?? "", SITE_URL).pathname).toBe("/docs/introduction/");
-	});
+	for (const path of ["/docs", "/docs/"]) {
+		test(`${path} redirects directly to the Introduction until the docs have a home page`, async ({
+			request,
+		}) => {
+			const response = await request.get(path, { maxRedirects: 0 });
+			expect(response.status()).toBe(302);
+			const destination = response.headers().location ?? "";
+			expect(new URL(destination, SITE_URL).href).toBe(`${SITE_URL}/docs/introduction/`);
+			expect((await request.get(destination, { maxRedirects: 0 })).status()).toBe(200);
+		});
+	}
 
 	test("unknown paths serve the 404 page with a 404 status and noindex", async ({ page }) => {
 		const response = await page.goto(missingRoute);

@@ -1,5 +1,6 @@
 ---
 import Button from "@components/ui/Button.astro";
+import { siteConfig } from "@config/site";
 import Layout from "@layouts/Layout.astro";
 ---
 
@@ -8,14 +9,11 @@ import Layout from "@layouts/Layout.astro";
 		<section data-component="home-hero" aria-labelledby="hero-title">
 			<div data-part="intro">
 				<h1 id="hero-title" data-part="headline">
-					Styling is state management.
+					{siteConfig.tagline}
 				</h1>
-				<p data-part="description">
-					Write component CSS as a state system: declare state in markup, resolve it through variables, and
-					keep every change traceable.
-				</p>
+				<p data-part="description">{siteConfig.heroDescription}</p>
 			</div>
-			<Button href="/docs/introduction/">Quick Start</Button>
+			<Button href="/docs/introduction/">Read the introduction</Button>
 		</section>
 	</main>
 </Layout>

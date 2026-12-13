@@ -47,3 +47,52 @@ test.describe("crawler files", () => {
 		for (const link of parsed.links) expect(link).toMatch(new RegExp(`^${SITE_URL}/`));
 	});
 });
+
+test("homepage uses the tagline as its title and a separate description for search and sharing", async ({
+	page,
+}) => {
+	await page.goto("/");
+	const title = "Stateful CSS — Styling is state management.";
+	const description =
+		"Stateful CSS is a CSS methodology that organizes styles around state. Declare state in markup, resolve it through variables, and keep changes traceable.";
+	await expect(page.locator('[data-component="home-hero"] [data-part="description"]')).toHaveText(
+		"Write component CSS as a state system: declare state in markup, resolve it through variables, and keep every change traceable.",
+	);
+	await expect(page).toHaveTitle(title);
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Styling is state management.");
+	await expect(page.getByRole("link", { name: "Read the introduction" })).toHaveAttribute(
+		"href",
+		"/docs/introduction/",
+	);
+	for (const selector of ['meta[property="og:title"]', 'meta[name="twitter:title"]']) {
+		await expect(page.locator(selector)).toHaveAttribute("content", title);
+	}
+	for (const selector of [
+		'meta[name="description"]',
+		'meta[property="og:description"]',
+		'meta[name="twitter:description"]',
+	]) {
+		await expect(page.locator(selector)).toHaveAttribute("content", description);
+	}
+	const schemas = await page
+		.locator('script[type="application/ld+json"]')
+		.evaluateAll((scripts) => scripts.map((script) => JSON.parse(script.textContent ?? "")));
+	expect(schemas).toEqual(
+		expect.arrayContaining([
+			expect.objectContaining({ "@type": "WebSite", name: "Stateful CSS", description }),
+			expect.objectContaining({ "@type": "WebPage", name: title, description }),
+			expect.objectContaining({
+				"@type": "Organization",
+				sameAs: expect.arrayContaining(["https://x.com/statefulcss"]),
+			}),
+		]),
+	);
+});
+
+for (const path of ["/", "/docs/lint-rules/bind-once/"]) {
+	test(`${path} attributes the X card to the site and creator`, async ({ page }) => {
+		await page.goto(path);
+		await expect(page.locator('meta[name="twitter:site"]')).toHaveAttribute("content", "@statefulcss");
+		await expect(page.locator('meta[name="twitter:creator"]')).toHaveAttribute("content", "@omerbalyali");
+	});
+}

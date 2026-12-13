@@ -5,10 +5,13 @@ export const siteConfig = {
 	titleTemplate: "%s - Stateful CSS",
 	tagline: "Styling is state management.",
 	description:
-		"Write component CSS as a state system: markup declares the state, variables resolve it, and a linter checks the rules.",
+		"Stateful CSS is a CSS methodology that organizes styles around state. Declare state in markup, resolve it through variables, and keep changes traceable.",
+	heroDescription:
+		"Write component CSS as a state system: declare state in markup, resolve it through variables, and keep every change traceable.",
 	url: "https://statefulcss.com",
 	locale: "en_US",
 	language: "en",
+	twitter: { site: "@statefulcss", creator: "@omerbalyali" },
 	author: {
 		name: "Stateful CSS",
 		url: "https://statefulcss.com",
@@ -34,7 +37,8 @@ export const isProductionSite = getSiteUrl() === new URL(siteConfig.url).origin;
 export const webAnalyticsToken = isProductionSite ? process.env.PUBLIC_CF_WEB_ANALYTICS_TOKEN : undefined;
 
 export function formatPageTitle(title?: string): string {
-	if (!title || title === siteConfig.name) {
+	if (!title) return `${siteConfig.name} — ${siteConfig.tagline}`;
+	if (title === siteConfig.name) {
 		return siteConfig.name;
 	}
 

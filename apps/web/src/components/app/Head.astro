@@ -14,6 +14,7 @@ import {
 	type JsonLdSchema,
 } from "@config/site";
 import { getOgImagePath } from "@og/cards";
+import { getMarkdownPages } from "@utils/markdown-pages";
 
 interface Props {
 	title?: string;
@@ -52,6 +53,7 @@ const pageTitle = formatPageTitle(title);
 const robotsContent = isProductionSite ? robots : "noindex, nofollow, noarchive";
 const siteUrl = getSiteUrl();
 const canonicalUrl = toCanonicalUrl(canonical);
+const markdown = (await getMarkdownPages()).get(canonicalUrl);
 const rssUrl = toAbsoluteUrl(siteConfig.rssPath).toString();
 const sitemapUrl = toAbsoluteUrl(siteConfig.sitemapPath).toString();
 const imageUrl = toAbsoluteUrl(image).toString();
@@ -65,6 +67,7 @@ const baseSchema: JsonLdSchema[] = [
 		"@id": `${siteUrl}/#organization`,
 		name: siteConfig.name,
 		url: siteUrl,
+		sameAs: [`https://x.com/${siteConfig.twitter.site.slice(1)}`],
 	},
 	{
 		"@context": "https://schema.org",
@@ -133,6 +136,7 @@ const serializeJsonLd = (item: JsonLdSchema) => JSON.stringify(item).replaceAll(
 <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
 <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 <link rel="manifest" href="/site.webmanifest" />
+{markdown && <link rel="alternate" type="text/markdown" href={markdown.markdownUrl} />}
 <link rel="sitemap" href={sitemapUrl} />
 <link rel="alternate" type="application/rss+xml" title={`${siteConfig.name} Changelog`} href={rssUrl} />
 <meta property="og:site_name" content={siteConfig.name} />
@@ -147,6 +151,8 @@ const serializeJsonLd = (item: JsonLdSchema) => JSON.stringify(item).replaceAll(
 <meta property="og:image:width" content={String(imageWidth)} />
 <meta property="og:image:height" content={String(imageHeight)} />
 <meta name="twitter:card" content="summary_large_image" />
+<meta name="twitter:site" content={siteConfig.twitter.site} />
+<meta name="twitter:creator" content={siteConfig.twitter.creator} />
 <meta name="twitter:title" content={pageTitle} />
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={imageUrl} />

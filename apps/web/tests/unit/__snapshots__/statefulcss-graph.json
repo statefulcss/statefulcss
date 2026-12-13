@@ -153,7 +153,7 @@
 		},
 		{
 			"path": "src/components/app/Head.astro",
-			"hash": "1a760feb53c89d96548d1992cb40319cdc97ce69dfae67c8d5b3b7d4eb548536",
+			"hash": "dea3f0b98c78943dd353970b9b4ba6492d08a00de4f78204702b8359452799e9",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -2039,7 +2039,7 @@
 		},
 		{
 			"path": "src/pages/docs/lint-rules/index.astro",
-			"hash": "aab6c12a07489027f67f4678e2f14da98316a8821c1a5666b47e916d80e1c44a",
+			"hash": "d3ae9b6e932c6e0e28a8b25edb1c29b068d0150d24ba563ff80428257ccbdfdf",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -2048,7 +2048,7 @@
 		},
 		{
 			"path": "src/pages/index.astro",
-			"hash": "c1929e2d7cae5cf476ad0d0d7620eadf09b8ff965a83596028a4d0da8f9408cc",
+			"hash": "f8a364e4c483cb4e77cdf8a88e145d6f89572f28b2443a7034c1e01a77201081",
 			"components": [
 				{
 					"name": "home-hero",
@@ -2068,9 +2068,9 @@
 							"tagged": false,
 							"at": {
 								"file": "src/pages/index.astro",
-								"line": 24,
+								"line": 22,
 								"column": 2,
-								"endLine": 24,
+								"endLine": 22,
 								"endColumn": 30
 							}
 						}
@@ -2080,9 +2080,9 @@
 							"rootKind": "attribute",
 							"at": {
 								"file": "src/pages/index.astro",
-								"line": 33,
+								"line": 31,
 								"column": 9,
-								"endLine": 33,
+								"endLine": 31,
 								"endColumn": 70
 							}
 						}
@@ -2101,9 +2101,9 @@
 							"at": [
 								{
 									"file": "src/pages/index.astro",
-									"line": 34,
+									"line": 32,
 									"column": 3,
-									"endLine": 34,
+									"endLine": 32,
 									"endColumn": 22
 								}
 							]
@@ -2114,9 +2114,9 @@
 							"at": [
 								{
 									"file": "src/pages/index.astro",
-									"line": 40,
+									"line": 38,
 									"column": 3,
-									"endLine": 40,
+									"endLine": 38,
 									"endColumn": 25
 								}
 							]
@@ -2127,9 +2127,9 @@
 							"at": [
 								{
 									"file": "src/pages/index.astro",
-									"line": 47,
+									"line": 45,
 									"column": 3,
-									"endLine": 47,
+									"endLine": 45,
 									"endColumn": 28
 								}
 							]
@@ -2931,7 +2931,7 @@
 		},
 		{
 			"path": "src/styles/themes/base/color.css",
-			"hash": "97e3a81da8becbf780b7732cdec40f1b85b29b9998ce8ed8b3c39563868b3444",
+			"hash": "0bb502c5355bedbaf757dfde2f6e5d5528cbcbdb0e3e79f0ddba0d49a592607c",
 			"components": [],
 			"containers": [],
 			"tokens": [
@@ -2952,7 +2952,7 @@
 						"line": 14,
 						"column": 2,
 						"endLine": 14,
-						"endColumn": 37
+						"endColumn": 40
 					}
 				},
 				{
@@ -5530,9 +5530,9 @@
 						"tagged": false,
 						"at": {
 							"file": "src/pages/index.astro",
-							"line": 24,
+							"line": 22,
 							"column": 2,
-							"endLine": 24,
+							"endLine": 22,
 							"endColumn": 30
 						}
 					}
@@ -5542,9 +5542,9 @@
 						"rootKind": "attribute",
 						"at": {
 							"file": "src/pages/index.astro",
-							"line": 33,
+							"line": 31,
 							"column": 9,
-							"endLine": 33,
+							"endLine": 31,
 							"endColumn": 70
 						}
 					}
@@ -5563,9 +5563,9 @@
 						"at": [
 							{
 								"file": "src/pages/index.astro",
-								"line": 34,
+								"line": 32,
 								"column": 3,
-								"endLine": 34,
+								"endLine": 32,
 								"endColumn": 22
 							}
 						]
@@ -5576,9 +5576,9 @@
 						"at": [
 							{
 								"file": "src/pages/index.astro",
-								"line": 40,
+								"line": 38,
 								"column": 3,
-								"endLine": 40,
+								"endLine": 38,
 								"endColumn": 25
 							}
 						]
@@ -5589,9 +5589,9 @@
 						"at": [
 							{
 								"file": "src/pages/index.astro",
-								"line": 47,
+								"line": 45,
 								"column": 3,
-								"endLine": 47,
+								"endLine": 45,
 								"endColumn": 28
 							}
 						]
@@ -7166,7 +7166,7 @@
 					"line": 14,
 					"column": 2,
 					"endLine": 14,
-					"endColumn": 37
+					"endColumn": 40
 				}
 			]
 		},

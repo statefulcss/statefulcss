@@ -11,7 +11,7 @@
 
 	--t-color-browser-ui: var(--t-color-background-base);
 
-	--t-color-brand: oklch(0.9 0.2 118);
+	--t-color-brand: oklch(0.925 0.18 116);
 	--t-color-brand-studio: oklch(0.7 0.2 45);
 
 	--t-color-ring-focus: var(--t-color-brand);

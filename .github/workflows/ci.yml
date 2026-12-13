@@ -32,6 +32,10 @@ jobs:
       - name: Check formatting
         run: pnpm format:check
 
+      - name: Install Chromium for the OG images
+        # The website's build opens its Open Graph cards in Chromium and saves them as PNGs.
+        run: pnpm --filter web exec playwright install --with-deps --only-shell chromium
+
       - name: Lint, typecheck, test & build
         run: pnpm turbo run lint check-types test build
 
@@ -177,6 +181,10 @@ jobs:
         with:
           cache: "false"
 
+      - name: Install Chromium for the OG images
+        # The website's build opens its Open Graph cards in Chromium and saves them as PNGs.
+        run: pnpm --filter web exec playwright install --with-deps --only-shell chromium
+
       - name: Build web
         env:
           PUBLIC_SITE_URL: https://preview.statefulcss.com
@@ -213,6 +221,10 @@ jobs:
         uses: ./.github/actions/setup
         with:
           cache: "false"
+
+      - name: Install Chromium for the OG images
+        # The website's build opens its Open Graph cards in Chromium and saves them as PNGs.
+        run: pnpm --filter web exec playwright install --with-deps --only-shell chromium
 
       - name: Build web
         env:

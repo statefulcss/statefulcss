@@ -11,10 +11,12 @@
 
 	--t-color-browser-ui: var(--t-color-background-base);
 
-	--t-color-brand: oklch(0.925 0.18 116);
-	--t-color-brand-studio: oklch(70.09% 0.20117 44.755);
+	--t-color-brand: oklch(0.9 0.2 118);
+	--t-color-brand-studio: oklch(0.7 0.2 45);
 
 	--t-color-ring-focus: var(--t-color-brand);
+
+	--t-color-background-open-graph-image: oklch(0.125 0 0);
 
 	--t-color-background-base: light-dark(oklch(0.99 0 0), oklch(0.16 0 0));
 	--t-color-foreground-base: light-dark(oklch(0.15 0 0), oklch(0.88 0 0));
@@ -24,6 +26,9 @@
 
 	--t-color-text-decoration: color-mix(in srgb, currentcolor, transparent 35%);
 	--t-color-text-decoration-hover: light-dark(currentcolor, var(--t-color-brand));
+
+	--t-color-shadow-base: oklch(0 0 0 / 0.075);
+	--t-color-shadow-base-strong: oklch(0 0 0 / 0.15);
 
 	/*
 	 * Code blocks. Token colors come from Shiki's high-contrast GitHub themes, whose comments are

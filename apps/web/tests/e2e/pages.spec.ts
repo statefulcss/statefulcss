@@ -22,6 +22,9 @@ test.describe("pages", () => {
 				const ogResponse = await request.get(ogPath);
 				expect(ogResponse.status(), `og:image at ${ogPath} should resolve`).toBe(200);
 				expect(ogResponse.headers()["content-type"]).toMatch(/^image\/png/);
+				// A PNG stores its width and height at bytes 16 and 20.
+				const png = await ogResponse.body();
+				expect([png.readUInt32BE(16), png.readUInt32BE(20)], `${ogPath} size`).toEqual([1200, 630]);
 			}
 		});
 	}
@@ -57,6 +60,11 @@ test.describe("pages", () => {
 		expect(width).toBe(height);
 		expect(width % 48, `${href} is ${width}px wide`).toBe(0);
 		expect(declared).toBe(`${width}x${height}`);
+	});
+
+	test("the pages OG images are made from aren't deployed", async ({ request }) => {
+		expect((await request.get("/og-card/index/")).status()).toBe(404);
+		expect((await request.get("/__og-preview/")).status()).toBe(404);
 	});
 
 	test("/docs/ redirects to the Introduction until the docs have a home page", async ({ request }) => {

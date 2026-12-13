@@ -3,6 +3,7 @@ import sitemap from "@astrojs/sitemap";
 import { defineConfig, fontProviders } from "astro/config";
 
 import csp from "./integrations/csp";
+import ogImages from "./integrations/og-images";
 import { getSiteUrl } from "./src/config/site";
 import { markdownProcessor, shikiConfig } from "./src/markdown/config";
 
@@ -31,7 +32,9 @@ export default defineConfig({
 	},
 	integrations: [
 		mdx(),
-		sitemap(),
+		// Card pages exist only to be turned into OG images; they're deleted after the build.
+		sitemap({ filter: (page) => !new URL(page).pathname.startsWith("/og-card/") }),
+		ogImages(),
 		// Cloudflare Web Analytics (production only): beacon script and its report endpoint.
 		csp({
 			scriptOrigins: ["https://static.cloudflareinsights.com"],

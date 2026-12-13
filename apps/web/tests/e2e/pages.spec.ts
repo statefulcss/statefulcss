@@ -26,6 +26,39 @@ test.describe("pages", () => {
 		});
 	}
 
+	test("every icon the head and the manifest link resolves to an image", async ({ page, request }) => {
+		await page.goto("/");
+		const links = page.locator('link[rel="icon"], link[rel="apple-touch-icon"]');
+		const hrefs = await links.evaluateAll((elements) =>
+			elements.map((element) => element.getAttribute("href") ?? ""),
+		);
+		const manifestHref = (await page.locator('link[rel="manifest"]').getAttribute("href")) ?? "";
+		const manifest = (await (await request.get(manifestHref)).json()) as { icons: { src: string }[] };
+
+		for (const href of [...hrefs, ...manifest.icons.map((icon) => icon.src)]) {
+			const response = await request.get(href);
+			expect(response.status(), `${href} should resolve`).toBe(200);
+			expect(response.headers()["content-type"], href).toMatch(/^image\//);
+		}
+	});
+
+	// Google Search shows a site's favicon only from a square image whose side is a multiple of 48px
+	// (or an SVG, which it doesn't always pick). Without one, it keeps showing an old icon.
+	test("the head links a PNG favicon that Google Search accepts", async ({ page, request }) => {
+		await page.goto("/");
+		const href =
+			(await page.locator('link[rel="icon"][type="image/png"]').first().getAttribute("href")) ?? "";
+		const declared = await page.locator(`link[rel="icon"][href="${href}"]`).getAttribute("sizes");
+		const png = await (await request.get(href)).body();
+		// A PNG stores its width and height as the first fields of its header chunk, at bytes 16 and 20.
+		const width = png.readUInt32BE(16);
+		const height = png.readUInt32BE(20);
+
+		expect(width).toBe(height);
+		expect(width % 48, `${href} is ${width}px wide`).toBe(0);
+		expect(declared).toBe(`${width}x${height}`);
+	});
+
 	test("/docs/ redirects to the Introduction until the docs have a home page", async ({ request }) => {
 		const response = await request.get("/docs/", { maxRedirects: 0 });
 

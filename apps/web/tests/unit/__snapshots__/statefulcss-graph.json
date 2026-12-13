@@ -1404,7 +1404,7 @@
 		},
 		{
 			"path": "src/components/og/OgCard.astro",
-			"hash": "c6e5313bcccc2e50d72dea807c8144dc05f4ca127ae960dea7a41139512376ac",
+			"hash": "1b261fdda53ad06930e743dcc32f100c4f5cedac75aba2956b437ccc27cca1b1",
 			"components": [
 				{
 					"name": "og-card",
@@ -1424,9 +1424,9 @@
 							"tagged": true,
 							"at": {
 								"file": "src/components/og/OgCard.astro",
-								"line": 48,
+								"line": 43,
 								"column": 3,
-								"endLine": 48,
+								"endLine": 43,
 								"endColumn": 29
 							}
 						}
@@ -1456,9 +1456,9 @@
 						],
 						"at": {
 							"file": "src/components/og/OgCard.astro",
-							"line": 44,
+							"line": 39,
 							"column": 3,
-							"endLine": 47,
+							"endLine": 42,
 							"endColumn": 6
 						}
 					},
@@ -1482,9 +1482,9 @@
 							"at": [
 								{
 									"file": "src/components/og/OgCard.astro",
-									"line": 83,
+									"line": 81,
 									"column": 5,
-									"endLine": 83,
+									"endLine": 81,
 									"endColumn": 26
 								}
 							]
@@ -1505,16 +1505,16 @@
 							"at": [
 								{
 									"file": "src/components/og/OgCard.astro",
-									"line": 135,
+									"line": 172,
 									"column": 6,
-									"endLine": 135,
+									"endLine": 172,
 									"endColumn": 28
 								},
 								{
 									"file": "src/components/og/OgCard.astro",
-									"line": 139,
+									"line": 176,
 									"column": 6,
-									"endLine": 139,
+									"endLine": 176,
 									"endColumn": 26
 								}
 							]
@@ -1536,19 +1536,6 @@
 							]
 						},
 						{
-							"name": "header",
-							"styled": true,
-							"at": [
-								{
-									"file": "src/components/og/OgCard.astro",
-									"line": 102,
-									"column": 4,
-									"endLine": 102,
-									"endColumn": 24
-								}
-							]
-						},
-						{
 							"name": "lockup",
 							"styled": true,
 							"at": [
@@ -1562,15 +1549,15 @@
 							]
 						},
 						{
-							"name": "name",
+							"name": "wordmark",
 							"styled": true,
 							"at": [
 								{
 									"file": "src/components/og/OgCard.astro",
-									"line": 110,
+									"line": 109,
 									"column": 4,
-									"endLine": 110,
-									"endColumn": 22
+									"endLine": 109,
+									"endColumn": 26
 								}
 							]
 						},
@@ -1580,10 +1567,23 @@
 							"at": [
 								{
 									"file": "src/components/og/OgCard.astro",
-									"line": 116,
+									"line": 118,
 									"column": 4,
-									"endLine": 116,
+									"endLine": 118,
 									"endColumn": 25
+								}
+							]
+						},
+						{
+							"name": "header",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 128,
+									"column": 4,
+									"endLine": 128,
+									"endColumn": 24
 								}
 							]
 						},
@@ -1593,9 +1593,9 @@
 							"at": [
 								{
 									"file": "src/components/og/OgCard.astro",
-									"line": 117,
+									"line": 135,
 									"column": 4,
-									"endLine": 117,
+									"endLine": 135,
 									"endColumn": 24
 								}
 							]
@@ -1606,10 +1606,23 @@
 							"at": [
 								{
 									"file": "src/components/og/OgCard.astro",
-									"line": 122,
+									"line": 142,
 									"column": 4,
-									"endLine": 122,
+									"endLine": 142,
 									"endColumn": 23
+								}
+							]
+						},
+						{
+							"name": "title-text",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/components/og/OgCard.astro",
+									"line": 181,
+									"column": 4,
+									"endLine": 181,
+									"endColumn": 28
 								}
 							]
 						}
@@ -1617,6 +1630,15 @@
 					"slots": []
 				}
 			],
+			"containers": [],
+			"tokens": [],
+			"globalQueryVariables": [],
+			"unknowns": []
+		},
+		{
+			"path": "src/components/og/OgMark.astro",
+			"hash": "3e4e52d6eb313167279ffaa0f56af81135134ee36d7892239e94f9bc030ac49b",
+			"components": [],
 			"containers": [],
 			"tokens": [],
 			"globalQueryVariables": [],
@@ -1776,7 +1798,7 @@
 		},
 		{
 			"path": "src/pages/[...ogPreview].astro",
-			"hash": "60ce51f9b4d413a11b4fc0edfd842c11ab50a2531f87cba2aa5fa24239bcbacf",
+			"hash": "481bc68319ecc730f888d86d01dac86c361abcc5f553452e530b4b726067d8ba",
 			"components": [
 				{
 					"name": "og-preview",
@@ -1796,9 +1818,9 @@
 							"tagged": true,
 							"at": {
 								"file": "src/pages/[...ogPreview].astro",
-								"line": 75,
+								"line": 107,
 								"column": 3,
-								"endLine": 75,
+								"endLine": 107,
 								"endColumn": 32
 							}
 						}
@@ -1808,9 +1830,9 @@
 							"rootKind": "attribute",
 							"at": {
 								"file": "src/pages/[...ogPreview].astro",
-								"line": 82,
+								"line": 120,
 								"column": 10,
-								"endLine": 82,
+								"endLine": 120,
 								"endColumn": 72
 							}
 						}
@@ -1828,9 +1850,9 @@
 						],
 						"at": {
 							"file": "src/pages/[...ogPreview].astro",
-							"line": 71,
+							"line": 103,
 							"column": 3,
-							"endLine": 74,
+							"endLine": 106,
 							"endColumn": 6
 						}
 					},
@@ -1839,18 +1861,64 @@
 					"queryVariables": [],
 					"styleQueries": [],
 					"incomplete": [],
-					"attributes": [],
+					"attributes": [
+						{
+							"on": {
+								"kind": "root"
+							},
+							"name": "data-show-guides",
+							"kind": "state",
+							"presence": true,
+							"values": [],
+							"open": false,
+							"at": [
+								{
+									"file": "src/pages/[...ogPreview].astro",
+									"line": 115,
+									"column": 5,
+									"endLine": 115,
+									"endColumn": 23
+								}
+							]
+						}
+					],
 					"pseudoStates": [],
 					"parts": [
+						{
+							"name": "toolbar",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/pages/[...ogPreview].astro",
+									"line": 121,
+									"column": 4,
+									"endLine": 121,
+									"endColumn": 25
+								}
+							]
+						},
+						{
+							"name": "toggle",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/pages/[...ogPreview].astro",
+									"line": 127,
+									"column": 4,
+									"endLine": 127,
+									"endColumn": 24
+								}
+							]
+						},
 						{
 							"name": "section",
 							"styled": true,
 							"at": [
 								{
 									"file": "src/pages/[...ogPreview].astro",
-									"line": 83,
+									"line": 134,
 									"column": 4,
-									"endLine": 83,
+									"endLine": 134,
 									"endColumn": 25
 								}
 							]
@@ -1861,9 +1929,9 @@
 							"at": [
 								{
 									"file": "src/pages/[...ogPreview].astro",
-									"line": 89,
+									"line": 140,
 									"column": 4,
-									"endLine": 89,
+									"endLine": 140,
 									"endColumn": 22
 								}
 							]
@@ -1874,10 +1942,36 @@
 							"at": [
 								{
 									"file": "src/pages/[...ogPreview].astro",
-									"line": 95,
+									"line": 146,
 									"column": 4,
-									"endLine": 95,
+									"endLine": 146,
 									"endColumn": 22
+								}
+							]
+						},
+						{
+							"name": "canvas",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/pages/[...ogPreview].astro",
+									"line": 156,
+									"column": 4,
+									"endLine": 156,
+									"endColumn": 24
+								}
+							]
+						},
+						{
+							"name": "guides",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/pages/[...ogPreview].astro",
+									"line": 161,
+									"column": 4,
+									"endLine": 161,
+									"endColumn": 24
 								}
 							]
 						},
@@ -1887,9 +1981,9 @@
 							"at": [
 								{
 									"file": "src/pages/[...ogPreview].astro",
-									"line": 101,
+									"line": 172,
 									"column": 4,
-									"endLine": 101,
+									"endLine": 172,
 									"endColumn": 23
 								}
 							]
@@ -1900,9 +1994,9 @@
 							"at": [
 								{
 									"file": "src/pages/[...ogPreview].astro",
-									"line": 106,
+									"line": 178,
 									"column": 4,
-									"endLine": 106,
+									"endLine": 178,
 									"endColumn": 25
 								}
 							]
@@ -2051,7 +2145,7 @@
 		},
 		{
 			"path": "src/pages/og-card/[...slug].astro",
-			"hash": "36e3a4d805b4f4e6172745be375994285093bdfcbfe5f626a986fae284c13e3f",
+			"hash": "e1766fed9194226557fb5ecdffba1f856a4360726d5616eebe9a7c8098db0f9c",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -2617,7 +2711,7 @@
 		},
 		{
 			"path": "src/styles/themes/base/appearance.css",
-			"hash": "1c6dabb93246a68bdfd031219e5f22c8181ea241c1f33642d738296b64f9f43a",
+			"hash": "ec4cc3551e9e59f8fe22f007be8e40ec05a9f86353b97c1f52e106b549bd1cf0",
 			"components": [],
 			"containers": [],
 			"tokens": [
@@ -2758,7 +2852,7 @@
 						"line": 17,
 						"column": 2,
 						"endLine": 17,
-						"endColumn": 56
+						"endColumn": 74
 					}
 				},
 				{
@@ -2837,7 +2931,7 @@
 		},
 		{
 			"path": "src/styles/themes/base/color.css",
-			"hash": "09536faea6e758f723b9a20b76b6bd05f5990b00980e1bee894e2ed977cb080e",
+			"hash": "97e3a81da8becbf780b7732cdec40f1b85b29b9998ce8ed8b3c39563868b3444",
 			"components": [],
 			"containers": [],
 			"tokens": [
@@ -2882,12 +2976,22 @@
 					}
 				},
 				{
-					"name": "--t-color-background-base",
+					"name": "--t-color-background-open-graph-image",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
 						"line": 19,
 						"column": 2,
 						"endLine": 19,
+						"endColumn": 57
+					}
+				},
+				{
+					"name": "--t-color-background-base",
+					"at": {
+						"file": "src/styles/themes/base/color.css",
+						"line": 21,
+						"column": 2,
+						"endLine": 21,
 						"endColumn": 73
 					}
 				},
@@ -2895,9 +2999,9 @@
 					"name": "--t-color-foreground-base",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 20,
+						"line": 22,
 						"column": 2,
-						"endLine": 20,
+						"endLine": 22,
 						"endColumn": 73
 					}
 				},
@@ -2905,9 +3009,9 @@
 					"name": "--t-color-selection-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 22,
+						"line": 24,
 						"column": 2,
-						"endLine": 22,
+						"endLine": 24,
 						"endColumn": 91
 					}
 				},
@@ -2915,9 +3019,9 @@
 					"name": "--t-color-selection-foreground",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 23,
+						"line": 25,
 						"column": 2,
-						"endLine": 23,
+						"endLine": 25,
 						"endColumn": 83
 					}
 				},
@@ -2925,9 +3029,9 @@
 					"name": "--t-color-text-decoration",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 25,
+						"line": 27,
 						"column": 2,
-						"endLine": 25,
+						"endLine": 27,
 						"endColumn": 78
 					}
 				},
@@ -2935,19 +3039,39 @@
 					"name": "--t-color-text-decoration-hover",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 26,
+						"line": 28,
 						"column": 2,
-						"endLine": 26,
+						"endLine": 28,
 						"endColumn": 81
+					}
+				},
+				{
+					"name": "--t-color-shadow-base",
+					"at": {
+						"file": "src/styles/themes/base/color.css",
+						"line": 30,
+						"column": 2,
+						"endLine": 30,
+						"endColumn": 45
+					}
+				},
+				{
+					"name": "--t-color-shadow-base-strong",
+					"at": {
+						"file": "src/styles/themes/base/color.css",
+						"line": 31,
+						"column": 2,
+						"endLine": 31,
+						"endColumn": 51
 					}
 				},
 				{
 					"name": "--t-color-code-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 33,
+						"line": 38,
 						"column": 2,
-						"endLine": 33,
+						"endLine": 38,
 						"endColumn": 54
 					}
 				},
@@ -2955,9 +3079,9 @@
 					"name": "--t-color-code-header-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 34,
+						"line": 39,
 						"column": 2,
-						"endLine": 34,
+						"endLine": 39,
 						"endColumn": 64
 					}
 				},
@@ -2965,9 +3089,9 @@
 					"name": "--t-color-code-border-start",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 35,
+						"line": 40,
 						"column": 2,
-						"endLine": 38,
+						"endLine": 43,
 						"endColumn": 3
 					}
 				},
@@ -2975,9 +3099,9 @@
 					"name": "--t-color-code-border-end",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 39,
+						"line": 44,
 						"column": 2,
-						"endLine": 42,
+						"endLine": 47,
 						"endColumn": 3
 					}
 				},
@@ -2985,9 +3109,9 @@
 					"name": "--t-color-code-muted",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 43,
+						"line": 48,
 						"column": 2,
-						"endLine": 43,
+						"endLine": 48,
 						"endColumn": 73
 					}
 				},
@@ -2995,9 +3119,9 @@
 					"name": "--t-color-code-highlight-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 44,
+						"line": 49,
 						"column": 2,
-						"endLine": 44,
+						"endLine": 49,
 						"endColumn": 95
 					}
 				},
@@ -3005,9 +3129,9 @@
 					"name": "--t-color-code-highlight-accent",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 45,
+						"line": 50,
 						"column": 2,
-						"endLine": 45,
+						"endLine": 50,
 						"endColumn": 76
 					}
 				},
@@ -3015,9 +3139,9 @@
 					"name": "--t-color-code-word-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 46,
+						"line": 51,
 						"column": 2,
-						"endLine": 46,
+						"endLine": 51,
 						"endColumn": 90
 					}
 				},
@@ -3025,9 +3149,9 @@
 					"name": "--t-color-code-add-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 47,
+						"line": 52,
 						"column": 2,
-						"endLine": 47,
+						"endLine": 52,
 						"endColumn": 86
 					}
 				},
@@ -3035,9 +3159,9 @@
 					"name": "--t-color-code-add-accent",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 48,
+						"line": 53,
 						"column": 2,
-						"endLine": 48,
+						"endLine": 53,
 						"endColumn": 57
 					}
 				},
@@ -3045,9 +3169,9 @@
 					"name": "--t-color-code-remove-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 49,
+						"line": 54,
 						"column": 2,
-						"endLine": 49,
+						"endLine": 54,
 						"endColumn": 89
 					}
 				},
@@ -3055,9 +3179,9 @@
 					"name": "--t-color-code-remove-accent",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 50,
+						"line": 55,
 						"column": 2,
-						"endLine": 50,
+						"endLine": 55,
 						"endColumn": 60
 					}
 				},
@@ -3065,9 +3189,9 @@
 					"name": "--t-color-code-warning-background",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 51,
+						"line": 56,
 						"column": 2,
-						"endLine": 51,
+						"endLine": 56,
 						"endColumn": 91
 					}
 				},
@@ -3075,9 +3199,9 @@
 					"name": "--t-color-code-warning-accent",
 					"at": {
 						"file": "src/styles/themes/base/color.css",
-						"line": 52,
+						"line": 57,
 						"column": 2,
-						"endLine": 52,
+						"endLine": 57,
 						"endColumn": 61
 					}
 				}
@@ -5502,9 +5626,9 @@
 						"tagged": true,
 						"at": {
 							"file": "src/components/og/OgCard.astro",
-							"line": 48,
+							"line": 43,
 							"column": 3,
-							"endLine": 48,
+							"endLine": 43,
 							"endColumn": 29
 						}
 					}
@@ -5534,9 +5658,9 @@
 					],
 					"at": {
 						"file": "src/components/og/OgCard.astro",
-						"line": 44,
+						"line": 39,
 						"column": 3,
-						"endLine": 47,
+						"endLine": 42,
 						"endColumn": 6
 					}
 				},
@@ -5560,9 +5684,9 @@
 						"at": [
 							{
 								"file": "src/components/og/OgCard.astro",
-								"line": 83,
+								"line": 81,
 								"column": 5,
-								"endLine": 83,
+								"endLine": 81,
 								"endColumn": 26
 							}
 						]
@@ -5583,16 +5707,16 @@
 						"at": [
 							{
 								"file": "src/components/og/OgCard.astro",
-								"line": 135,
+								"line": 172,
 								"column": 6,
-								"endLine": 135,
+								"endLine": 172,
 								"endColumn": 28
 							},
 							{
 								"file": "src/components/og/OgCard.astro",
-								"line": 139,
+								"line": 176,
 								"column": 6,
-								"endLine": 139,
+								"endLine": 176,
 								"endColumn": 26
 							}
 						]
@@ -5614,19 +5738,6 @@
 						]
 					},
 					{
-						"name": "header",
-						"styled": true,
-						"at": [
-							{
-								"file": "src/components/og/OgCard.astro",
-								"line": 102,
-								"column": 4,
-								"endLine": 102,
-								"endColumn": 24
-							}
-						]
-					},
-					{
 						"name": "lockup",
 						"styled": true,
 						"at": [
@@ -5640,15 +5751,15 @@
 						]
 					},
 					{
-						"name": "name",
+						"name": "wordmark",
 						"styled": true,
 						"at": [
 							{
 								"file": "src/components/og/OgCard.astro",
-								"line": 110,
+								"line": 109,
 								"column": 4,
-								"endLine": 110,
-								"endColumn": 22
+								"endLine": 109,
+								"endColumn": 26
 							}
 						]
 					},
@@ -5658,10 +5769,23 @@
 						"at": [
 							{
 								"file": "src/components/og/OgCard.astro",
-								"line": 116,
+								"line": 118,
 								"column": 4,
-								"endLine": 116,
+								"endLine": 118,
 								"endColumn": 25
+							}
+						]
+					},
+					{
+						"name": "header",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 128,
+								"column": 4,
+								"endLine": 128,
+								"endColumn": 24
 							}
 						]
 					},
@@ -5671,9 +5795,9 @@
 						"at": [
 							{
 								"file": "src/components/og/OgCard.astro",
-								"line": 117,
+								"line": 135,
 								"column": 4,
-								"endLine": 117,
+								"endLine": 135,
 								"endColumn": 24
 							}
 						]
@@ -5684,10 +5808,23 @@
 						"at": [
 							{
 								"file": "src/components/og/OgCard.astro",
-								"line": 122,
+								"line": 142,
 								"column": 4,
-								"endLine": 122,
+								"endLine": 142,
 								"endColumn": 23
+							}
+						]
+					},
+					{
+						"name": "title-text",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/components/og/OgCard.astro",
+								"line": 181,
+								"column": 4,
+								"endLine": 181,
+								"endColumn": 28
 							}
 						]
 					}
@@ -5721,9 +5858,9 @@
 						"tagged": true,
 						"at": {
 							"file": "src/pages/[...ogPreview].astro",
-							"line": 75,
+							"line": 107,
 							"column": 3,
-							"endLine": 75,
+							"endLine": 107,
 							"endColumn": 32
 						}
 					}
@@ -5733,9 +5870,9 @@
 						"rootKind": "attribute",
 						"at": {
 							"file": "src/pages/[...ogPreview].astro",
-							"line": 82,
+							"line": 120,
 							"column": 10,
-							"endLine": 82,
+							"endLine": 120,
 							"endColumn": 72
 						}
 					}
@@ -5753,9 +5890,9 @@
 					],
 					"at": {
 						"file": "src/pages/[...ogPreview].astro",
-						"line": 71,
+						"line": 103,
 						"column": 3,
-						"endLine": 74,
+						"endLine": 106,
 						"endColumn": 6
 					}
 				},
@@ -5764,18 +5901,64 @@
 				"queryVariables": [],
 				"styleQueries": [],
 				"incomplete": [],
-				"attributes": [],
+				"attributes": [
+					{
+						"on": {
+							"kind": "root"
+						},
+						"name": "data-show-guides",
+						"kind": "state",
+						"presence": true,
+						"values": [],
+						"open": false,
+						"at": [
+							{
+								"file": "src/pages/[...ogPreview].astro",
+								"line": 115,
+								"column": 5,
+								"endLine": 115,
+								"endColumn": 23
+							}
+						]
+					}
+				],
 				"pseudoStates": [],
 				"parts": [
+					{
+						"name": "toolbar",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/pages/[...ogPreview].astro",
+								"line": 121,
+								"column": 4,
+								"endLine": 121,
+								"endColumn": 25
+							}
+						]
+					},
+					{
+						"name": "toggle",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/pages/[...ogPreview].astro",
+								"line": 127,
+								"column": 4,
+								"endLine": 127,
+								"endColumn": 24
+							}
+						]
+					},
 					{
 						"name": "section",
 						"styled": true,
 						"at": [
 							{
 								"file": "src/pages/[...ogPreview].astro",
-								"line": 83,
+								"line": 134,
 								"column": 4,
-								"endLine": 83,
+								"endLine": 134,
 								"endColumn": 25
 							}
 						]
@@ -5786,9 +5969,9 @@
 						"at": [
 							{
 								"file": "src/pages/[...ogPreview].astro",
-								"line": 89,
+								"line": 140,
 								"column": 4,
-								"endLine": 89,
+								"endLine": 140,
 								"endColumn": 22
 							}
 						]
@@ -5799,10 +5982,36 @@
 						"at": [
 							{
 								"file": "src/pages/[...ogPreview].astro",
-								"line": 95,
+								"line": 146,
 								"column": 4,
-								"endLine": 95,
+								"endLine": 146,
 								"endColumn": 22
+							}
+						]
+					},
+					{
+						"name": "canvas",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/pages/[...ogPreview].astro",
+								"line": 156,
+								"column": 4,
+								"endLine": 156,
+								"endColumn": 24
+							}
+						]
+					},
+					{
+						"name": "guides",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/pages/[...ogPreview].astro",
+								"line": 161,
+								"column": 4,
+								"endLine": 161,
+								"endColumn": 24
 							}
 						]
 					},
@@ -5812,9 +6021,9 @@
 						"at": [
 							{
 								"file": "src/pages/[...ogPreview].astro",
-								"line": 101,
+								"line": 172,
 								"column": 4,
-								"endLine": 101,
+								"endLine": 172,
 								"endColumn": 23
 							}
 						]
@@ -5825,9 +6034,9 @@
 						"at": [
 							{
 								"file": "src/pages/[...ogPreview].astro",
-								"line": 106,
+								"line": 178,
 								"column": 4,
-								"endLine": 106,
+								"endLine": 178,
 								"endColumn": 25
 							}
 						]
@@ -6930,10 +7139,22 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
+					"line": 21,
+					"column": 2,
+					"endLine": 21,
+					"endColumn": 73
+				}
+			]
+		},
+		{
+			"name": "--t-color-background-open-graph-image",
+			"declaredAt": [
+				{
+					"file": "src/styles/themes/base/color.css",
 					"line": 19,
 					"column": 2,
 					"endLine": 19,
-					"endColumn": 73
+					"endColumn": 57
 				}
 			]
 		},
@@ -6978,9 +7199,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 48,
+					"line": 53,
 					"column": 2,
-					"endLine": 48,
+					"endLine": 53,
 					"endColumn": 57
 				}
 			]
@@ -6990,9 +7211,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 47,
+					"line": 52,
 					"column": 2,
-					"endLine": 47,
+					"endLine": 52,
 					"endColumn": 86
 				}
 			]
@@ -7002,9 +7223,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 33,
+					"line": 38,
 					"column": 2,
-					"endLine": 33,
+					"endLine": 38,
 					"endColumn": 54
 				}
 			]
@@ -7014,9 +7235,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 39,
+					"line": 44,
 					"column": 2,
-					"endLine": 42,
+					"endLine": 47,
 					"endColumn": 3
 				}
 			]
@@ -7026,9 +7247,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 35,
+					"line": 40,
 					"column": 2,
-					"endLine": 38,
+					"endLine": 43,
 					"endColumn": 3
 				}
 			]
@@ -7038,9 +7259,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 34,
+					"line": 39,
 					"column": 2,
-					"endLine": 34,
+					"endLine": 39,
 					"endColumn": 64
 				}
 			]
@@ -7050,9 +7271,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 45,
+					"line": 50,
 					"column": 2,
-					"endLine": 45,
+					"endLine": 50,
 					"endColumn": 76
 				}
 			]
@@ -7062,9 +7283,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 44,
+					"line": 49,
 					"column": 2,
-					"endLine": 44,
+					"endLine": 49,
 					"endColumn": 95
 				}
 			]
@@ -7074,9 +7295,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 43,
+					"line": 48,
 					"column": 2,
-					"endLine": 43,
+					"endLine": 48,
 					"endColumn": 73
 				}
 			]
@@ -7086,9 +7307,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 50,
+					"line": 55,
 					"column": 2,
-					"endLine": 50,
+					"endLine": 55,
 					"endColumn": 60
 				}
 			]
@@ -7098,9 +7319,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 49,
+					"line": 54,
 					"column": 2,
-					"endLine": 49,
+					"endLine": 54,
 					"endColumn": 89
 				}
 			]
@@ -7110,9 +7331,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 52,
+					"line": 57,
 					"column": 2,
-					"endLine": 52,
+					"endLine": 57,
 					"endColumn": 61
 				}
 			]
@@ -7122,9 +7343,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 51,
+					"line": 56,
 					"column": 2,
-					"endLine": 51,
+					"endLine": 56,
 					"endColumn": 91
 				}
 			]
@@ -7134,9 +7355,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 46,
+					"line": 51,
 					"column": 2,
-					"endLine": 46,
+					"endLine": 51,
 					"endColumn": 90
 				}
 			]
@@ -7146,9 +7367,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 20,
+					"line": 22,
 					"column": 2,
-					"endLine": 20,
+					"endLine": 22,
 					"endColumn": 73
 				}
 			]
@@ -7170,9 +7391,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 22,
+					"line": 24,
 					"column": 2,
-					"endLine": 22,
+					"endLine": 24,
 					"endColumn": 91
 				}
 			]
@@ -7182,10 +7403,34 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 23,
+					"line": 25,
 					"column": 2,
-					"endLine": 23,
+					"endLine": 25,
 					"endColumn": 83
+				}
+			]
+		},
+		{
+			"name": "--t-color-shadow-base",
+			"declaredAt": [
+				{
+					"file": "src/styles/themes/base/color.css",
+					"line": 30,
+					"column": 2,
+					"endLine": 30,
+					"endColumn": 45
+				}
+			]
+		},
+		{
+			"name": "--t-color-shadow-base-strong",
+			"declaredAt": [
+				{
+					"file": "src/styles/themes/base/color.css",
+					"line": 31,
+					"column": 2,
+					"endLine": 31,
+					"endColumn": 51
 				}
 			]
 		},
@@ -7194,9 +7439,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 25,
+					"line": 27,
 					"column": 2,
-					"endLine": 25,
+					"endLine": 27,
 					"endColumn": 78
 				}
 			]
@@ -7206,9 +7451,9 @@
 			"declaredAt": [
 				{
 					"file": "src/styles/themes/base/color.css",
-					"line": 26,
+					"line": 28,
 					"column": 2,
-					"endLine": 26,
+					"endLine": 28,
 					"endColumn": 81
 				}
 			]
@@ -8013,7 +8258,7 @@
 					"line": 17,
 					"column": 2,
 					"endLine": 17,
-					"endColumn": 56
+					"endColumn": 74
 				}
 			]
 		},

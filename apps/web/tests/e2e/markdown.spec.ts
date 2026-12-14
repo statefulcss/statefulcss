@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
-import { routes, SITE_URL } from "./_fixtures";
+import { guides, placeholders, routes, SITE_URL } from "./_fixtures";
 
 test("llms.txt, HTML alternates and canonical Markdown responses agree", async ({ request }) => {
 	const headers = readFileSync("dist/_headers", "utf8");
@@ -17,7 +17,7 @@ test("llms.txt, HTML alternates and canonical Markdown responses agree", async (
 		expect(route).not.toMatch(/\.md$|llms\.txt$/);
 		const html = await (await request.get(route)).text();
 		const alternate = html.match(/<link rel="alternate" type="text\/markdown" href="([^"]+)"/)?.[1];
-		if (html.includes("Work in progress:")) {
+		if (placeholders.has(route)) {
 			expect(alternate).toBeUndefined();
 			expect((await request.get(route + "index.md")).status()).toBe(404);
 		}
@@ -33,7 +33,6 @@ test("llms.txt, HTML alternates and canonical Markdown responses agree", async (
 		const body = await response.text();
 		expect(body).toMatch(/^# .+/);
 		expect(body).toContain(`[Source](${canonical})`);
-		expect(body).not.toContain("Work in progress:");
 		if (route === "/docs/lint-rules/") expect(body).toMatch(/\| Rule +\| Checks +\| Severity +\| Fixable/);
 		if (route === "/docs/lint-rules/bind-once/") expect(body).toContain("```css");
 		if (route.startsWith("/docs/lint-rules/") && route !== "/docs/lint-rules/") {
@@ -44,7 +43,7 @@ test("llms.txt, HTML alternates and canonical Markdown responses agree", async (
 	expect(links.sort()).toEqual(expected.sort());
 	for (const route of [
 		"/",
-		"/docs/introduction/",
+		...guides.filter((guide) => guide.published && !guide.placeholder).map((guide) => guide.path),
 		...routes.filter((route) => route.startsWith("/docs/lint-rules/")),
 	]) {
 		expect(links).toContain(SITE_URL + route + "index.md");

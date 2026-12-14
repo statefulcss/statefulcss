@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { missingRoute, routes, SITE_URL } from "./_fixtures";
+import { legalRoutes, missingRoute, routes, SITE_URL } from "./_fixtures";
 
 test.describe("pages", () => {
 	for (const route of routes) {
@@ -14,7 +14,10 @@ test.describe("pages", () => {
 				"href",
 				new URL(route, SITE_URL).toString(),
 			);
-			await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /^index, follow/);
+			await expect(page.locator('meta[name="robots"]')).toHaveAttribute(
+				"content",
+				legalRoutes.includes(route) ? "noindex, noarchive, nosnippet" : /^index, follow/,
+			);
 
 			const ogImage = page.locator('meta[property="og:image"]');
 			if ((await ogImage.count()) > 0) {
@@ -101,28 +104,6 @@ test.describe("pages", () => {
 		}
 	});
 
-	test("every internal link on every page resolves", async ({ page, request }) => {
-		const links = new Set<string>();
-
-		for (const route of routes) {
-			await page.goto(route);
-			const hrefs = await page
-				.locator("a[href]")
-				.evaluateAll((anchors) => anchors.map((anchor) => (anchor as HTMLAnchorElement).href));
-			for (const href of hrefs) {
-				const url = new URL(href);
-				if (url.origin === new URL(page.url()).origin) links.add(url.pathname);
-			}
-		}
-
-		const broken: string[] = [];
-		for (const path of links) {
-			const response = await request.get(path);
-			if (response.status() !== 200) broken.push(`${path} (${response.status()})`);
-		}
-		expect(broken, `broken internal links:\n${broken.join("\n")}`).toEqual([]);
-	});
-
 	test("the theme color follows the page's scheme", async ({ page }) => {
 		await page.goto("/");
 		const themeColors = page.locator('meta[name="theme-color"]');
@@ -145,4 +126,71 @@ test.describe("pages", () => {
 		expect(dark).not.toBe(light);
 		for (const meta of await themeColors.all()) await expect(meta).toHaveAttribute("content", dark);
 	});
+});
+
+test("public pages have unique metadata and are reachable through direct HTML links", async ({
+	page,
+	request,
+}) => {
+	const titles = new Map<string, string>();
+	const descriptions = new Map<string, string>();
+	const links = new Map<string, URL[]>();
+	const ids = new Map<string, string[]>();
+	let emptyChangelog = false;
+
+	for (const route of routes) {
+		const response = await request.get(route, { maxRedirects: 0 });
+		expect(response.status(), route).toBe(200);
+		// Read the initial HTML without running any client scripts.
+		const data = await page.evaluate(
+			(html) => {
+				const doc = new DOMParser().parseFromString(html, "text/html");
+				return {
+					title: doc.title.trim(),
+					description: doc.querySelector<HTMLMetaElement>('meta[name="description"]')?.content.trim() ?? "",
+					ids: Array.from(doc.querySelectorAll("[id]"), (el) => el.id),
+					hrefs: Array.from(doc.querySelectorAll("a[href]"), (el) => el.getAttribute("href") ?? ""),
+					hasEntries: Boolean(doc.querySelector("main article")),
+				};
+			},
+			await response.text(),
+		);
+		expect(titles.get(data.title), "Duplicate title on " + route).toBeUndefined();
+		expect(descriptions.get(data.description), "Duplicate description on " + route).toBeUndefined();
+		titles.set(data.title, route);
+		descriptions.set(data.description, route);
+		ids.set(route, data.ids);
+		links.set(
+			route,
+			data.hrefs.map((href) => new URL(href, SITE_URL + route)).filter((url) => url.origin === SITE_URL),
+		);
+		if (route === "/changelog/") emptyChangelog = !data.hasEntries;
+	}
+
+	const assets = new Set<string>();
+	for (const [source, targets] of links) {
+		for (const { pathname, hash } of targets) {
+			const targetIds = ids.get(pathname);
+			if (!targetIds && !assets.has(pathname)) {
+				const response = await request.get(pathname, { maxRedirects: 0 });
+				expect(response.status(), source + " links to " + pathname).toBe(200);
+				assets.add(pathname);
+			}
+			if (hash && targetIds)
+				expect(targetIds, source + " links to " + pathname + hash).toContain(
+					decodeURIComponent(hash.slice(1)),
+				);
+		}
+	}
+
+	const reachable = new Set(["/"]);
+	for (const source of reachable) {
+		for (const target of links.get(source) ?? []) reachable.add(target.pathname);
+	}
+	// The changelog gets a navigation link with its first entry.
+	if (emptyChangelog) reachable.add("/changelog/");
+	expect(
+		routes.filter((route) => !reachable.has(route)),
+		"Unreachable from home",
+	).toEqual([]);
 });

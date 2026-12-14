@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { routes, SITE_URL } from "./_fixtures";
+import { placeholders, routes, SITE_URL } from "./_fixtures";
 
 interface Node {
 	"@type": string;
@@ -79,7 +79,7 @@ test("page identities and breadcrumbs agree across the site", async ({ request, 
 		}
 
 		const article = find("TechArticle");
-		if (!route.startsWith("/docs/") || collection || html.includes("Work in progress:")) {
+		if (!route.startsWith("/docs/") || collection || placeholders.has(route)) {
 			expect(article, route).toBeUndefined();
 			continue;
 		}

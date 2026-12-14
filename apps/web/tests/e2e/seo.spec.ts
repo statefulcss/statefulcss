@@ -1,6 +1,8 @@
+import { globSync } from "node:fs";
+import { ruleNames } from "@statefulcss/stylelint-plugin/rule-names";
 import { expect, test } from "@playwright/test";
 
-import { routes, SITE_URL } from "./_fixtures";
+import { guides, legalRoutes, routes, sitemapUrls, SITE_URL } from "./_fixtures";
 
 test.describe("crawler files", () => {
 	test("robots.txt allows crawling and points to the sitemap", async ({ request }) => {
@@ -9,16 +11,33 @@ test.describe("crawler files", () => {
 
 		expect(response.status()).toBe(200);
 		expect(body).toContain("Allow: /");
+		const [general, restricted] = body.split("\n\n");
+		expect(general).toBe("User-agent: *\nAllow: /");
+		expect(body).not.toContain("ai-train=yes");
+		for (const bot of ["GPTBot", "Google-Extended", "ClaudeBot", "CCBot"])
+			expect(restricted).toContain("User-agent: " + bot);
+		for (const path of legalRoutes) expect(restricted).toContain("Disallow: " + path.slice(0, -1));
 		expect(body).toContain(`Sitemap: ${SITE_URL}/sitemap-index.xml`);
 	});
 
-	test("the sitemap lists public pages only", async () => {
-		expect(routes).toEqual(
-			expect.arrayContaining(["/docs/introduction/", "/changelog/", "/legal-notice/", "/privacy-policy/"]),
+	test("sitemap matches built pages and published docs, including placeholders", () => {
+		const built = globSync("**/index.html", { cwd: "dist" }).map(
+			(file) => SITE_URL + "/" + file.slice(0, -"index.html".length),
 		);
-		for (const route of routes) {
-			expect(route, "404 and dev-only pages stay out of the sitemap").not.toMatch(/404|og-preview|og-card/);
-		}
+		expect(routes.map((route) => SITE_URL + route)).toEqual(built.sort());
+		for (const path of legalRoutes) expect(sitemapUrls).not.toContain(SITE_URL + path);
+		const published = guides.filter((guide) => guide.published);
+		for (const guide of published) expect(guide.hasBody, guide.path).toBe(true);
+		const expected = [
+			"/",
+			"/accessibility/",
+			"/changelog/",
+			...legalRoutes,
+			...published.map((guide) => guide.path),
+			"/docs/lint-rules/",
+			...ruleNames.map((name) => "/docs/lint-rules/" + name.replace(/^statefulcss\//, "") + "/"),
+		];
+		expect(routes).toEqual(expected.sort());
 	});
 
 	test("the sitemap index references the sitemap", async ({ request }) => {
@@ -74,15 +93,13 @@ test("homepage uses the tagline as its title and a separate description for sear
 	]) {
 		await expect(page.locator(selector)).toHaveAttribute("content", description);
 	}
-	const schemas = await page
-		.locator('script[type="application/ld+json"]')
-		.evaluateAll((scripts) => scripts.map((script) => JSON.parse(script.textContent ?? "")));
+	const schemas = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText())["@graph"];
 	expect(schemas).toEqual(
 		expect.arrayContaining([
 			expect.objectContaining({ "@type": "WebSite", name: "Stateful CSS", description }),
 			expect.objectContaining({ "@type": "WebPage", name: title, description }),
 			expect.objectContaining({
-				"@type": "Organization",
+				"@type": "Project",
 				sameAs: expect.arrayContaining(["https://x.com/statefulcss"]),
 			}),
 		]),

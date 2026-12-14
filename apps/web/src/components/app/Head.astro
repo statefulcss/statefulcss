@@ -5,27 +5,24 @@ import { ClientRouter } from "astro:transitions";
 
 import {
 	formatPageTitle,
-	getSiteUrl,
-	isProductionSite,
+	getPageRobots,
+	legalPaths,
+	legalRobots,
 	siteConfig,
 	toAbsoluteUrl,
 	toCanonicalUrl,
 	webAnalyticsToken,
-	type JsonLdSchema,
 } from "@config/site";
 import { getOgImagePath } from "@og/cards";
 import { getMarkdownPages } from "@utils/markdown-pages";
+import { getPageGraph, type PageMetadata } from "@utils/schema";
 
 interface Props {
 	title?: string;
 	description?: string;
 	canonical?: string | URL;
 	robots?: string;
-	author?: string;
-	type?: "website" | "article";
-	publishedTime?: string | Date;
-	modifiedTime?: string | Date;
-	schema?: JsonLdSchema | JsonLdSchema[];
+	metadata?: PageMetadata;
 	image?: string | URL;
 	imageAlt?: string;
 	imageWidth?: number;
@@ -36,12 +33,8 @@ const {
 	title,
 	description = siteConfig.description,
 	canonical = Astro.url.pathname,
-	robots = siteConfig.robots,
-	author = siteConfig.author.name,
-	type = "website",
-	publishedTime,
-	modifiedTime,
-	schema = [],
+	robots,
+	metadata = {},
 	// A page without its own image shares the home page's.
 	image = getOgImagePath("/", { index: true }),
 	imageAlt,
@@ -50,8 +43,7 @@ const {
 } = Astro.props;
 
 const pageTitle = formatPageTitle(title);
-const robotsContent = isProductionSite ? robots : "noindex, nofollow, noarchive";
-const siteUrl = getSiteUrl();
+const isArticle = metadata.kind === "article";
 const canonicalUrl = toCanonicalUrl(canonical);
 const markdown = (await getMarkdownPages()).get(canonicalUrl);
 const rssUrl = toAbsoluteUrl(siteConfig.rssPath).toString();
@@ -60,47 +52,15 @@ const imageUrl = toAbsoluteUrl(image).toString();
 const imageDescription = imageAlt ?? pageTitle;
 const imageType = getImageType(new URL(imageUrl).pathname);
 
-const baseSchema: JsonLdSchema[] = [
-	{
-		"@context": "https://schema.org",
-		"@type": "Organization",
-		"@id": `${siteUrl}/#organization`,
-		name: siteConfig.name,
-		url: siteUrl,
-		sameAs: [`https://x.com/${siteConfig.twitter.site.slice(1)}`],
-	},
-	{
-		"@context": "https://schema.org",
-		"@type": "WebSite",
-		"@id": `${siteUrl}/#website`,
-		name: siteConfig.name,
-		url: siteUrl,
-		description: siteConfig.description,
-		inLanguage: siteConfig.language,
-		publisher: {
-			"@id": `${siteUrl}/#organization`,
-		},
-	},
-	{
-		"@context": "https://schema.org",
-		"@type": "WebPage",
-		"@id": `${canonicalUrl}#webpage`,
-		url: canonicalUrl,
-		name: pageTitle,
-		description,
-		inLanguage: siteConfig.language,
-		isPartOf: {
-			"@id": `${siteUrl}/#website`,
-		},
-		publisher: {
-			"@id": `${siteUrl}/#organization`,
-		},
-		...(publishedTime ? { datePublished: publishedTime } : {}),
-		...(modifiedTime ? { dateModified: modifiedTime } : {}),
-	},
-];
+const graph = getPageGraph({
+	...metadata,
+	url: canonicalUrl,
+	title,
+	pageTitle,
+	description,
+	image: imageUrl,
+});
 
-const jsonLd = [...baseSchema, ...(Array.isArray(schema) ? schema : [schema])];
 function getImageType(pathname: string): string | undefined {
 	const extension = pathname.split(".").pop()?.toLowerCase();
 	const types: Record<string, string> = {
@@ -112,8 +72,6 @@ function getImageType(pathname: string): string | undefined {
 	};
 	return extension ? types[extension] : undefined;
 }
-
-const serializeJsonLd = (item: JsonLdSchema) => JSON.stringify(item).replaceAll("<", "\\u003c");
 ---
 
 <meta charset="UTF-8" />
@@ -125,9 +83,9 @@ const serializeJsonLd = (item: JsonLdSchema) => JSON.stringify(item).replaceAll(
 <title>{pageTitle}</title>
 <meta name="description" content={description} />
 <meta name="application-name" content={siteConfig.name} />
-<meta name="author" content={author} />
+<meta name="author" content={siteConfig.author.name} />
 <meta name="referrer" content="strict-origin-when-cross-origin" />
-<meta name="robots" content={robotsContent} />
+<meta name="robots" content={getPageRobots(legalPaths.includes(Astro.url.pathname) ? legalRobots : robots)} />
 <meta name="theme-color" content={siteConfig.themeColor.light} media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content={siteConfig.themeColor.dark} media="(prefers-color-scheme: dark)" />
 <link rel="canonical" href={canonicalUrl} />
@@ -142,7 +100,7 @@ const serializeJsonLd = (item: JsonLdSchema) => JSON.stringify(item).replaceAll(
 <meta property="og:site_name" content={siteConfig.name} />
 <meta property="og:title" content={pageTitle} />
 <meta property="og:description" content={description} />
-<meta property="og:type" content={type} />
+<meta property="og:type" content={isArticle ? "article" : "website"} />
 <meta property="og:url" content={canonicalUrl} />
 <meta property="og:locale" content={siteConfig.locale} />
 <meta property="og:image" content={imageUrl} />
@@ -157,9 +115,7 @@ const serializeJsonLd = (item: JsonLdSchema) => JSON.stringify(item).replaceAll(
 <meta name="twitter:description" content={description} />
 <meta name="twitter:image" content={imageUrl} />
 <meta name="twitter:image:alt" content={imageDescription} />
-{jsonLd.map((item) => (
-	<script is:inline type="application/ld+json" set:html={serializeJsonLd(item)} />
-))}
+<script is:inline type="application/ld+json" set:html={JSON.stringify(graph).replaceAll("<", "\\u003c")} />
 <Font cssVariable="--font-switzer" preload />
 <Font cssVariable="--font-jetbrains-mono" preload />
 <ClientRouter />

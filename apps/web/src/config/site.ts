@@ -1,5 +1,3 @@
-export type JsonLdSchema = Record<string, unknown>;
-
 export const siteConfig = {
 	name: "Stateful CSS",
 	titleTemplate: "%s - Stateful CSS",
@@ -13,8 +11,14 @@ export const siteConfig = {
 	language: "en",
 	twitter: { site: "@statefulcss", creator: "@omerbalyali" },
 	author: {
-		name: "Stateful CSS",
-		url: "https://statefulcss.com",
+		name: "Ömer Balyalı",
+		url: "https://omerbalyali.com/",
+		github: "https://github.com/omerbalyali",
+	},
+	studio: { name: "Human Interface Studio", url: "https://humaninterface.studio/" },
+	github: {
+		organization: "https://github.com/statefulcss",
+		repository: "https://github.com/statefulcss/statefulcss",
 	},
 	// The base theme's page background in each scheme. The head ships these for the first paint;
 	// a script then reads the live theme's color.
@@ -24,6 +28,10 @@ export const siteConfig = {
 	sitemapPath: "/sitemap-index.xml",
 } as const;
 
+/** These pages disclose contact details and must remain accessible from the footer. */
+export const legalPaths = ["/legal-notice/", "/privacy-policy/"];
+export const legalRobots = "noindex, noarchive, nosnippet";
+
 const fileExtensionPattern = /\.[a-z0-9]+$/i;
 
 export function getSiteUrl(): string {
@@ -32,6 +40,10 @@ export function getSiteUrl(): string {
 
 /** False for preview and other non-production deployments, which should stay out of search results. */
 export const isProductionSite = getSiteUrl() === new URL(siteConfig.url).origin;
+
+export function getPageRobots(robots: string = siteConfig.robots): string {
+	return isProductionSite ? robots : "noindex, nofollow, noarchive";
+}
 
 /** Only set in the production deploy (GitHub `web-production` environment), so previews, local builds, and forks don't report. */
 export const webAnalyticsToken = isProductionSite ? process.env.PUBLIC_CF_WEB_ANALYTICS_TOKEN : undefined;

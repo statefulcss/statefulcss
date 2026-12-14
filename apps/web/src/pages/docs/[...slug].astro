@@ -8,11 +8,11 @@ import DocsLayout from "@layouts/DocsLayout.astro";
 import { getOgImagePath } from "@og/cards";
 import {
 	getDocs,
-	getDocsEntrySchema,
 	getDocsPath,
 	getPageNavigation,
 	getSidebar,
 	isBuilt,
+	isDocsArticle,
 	type DocsEntry,
 } from "@utils/content";
 
@@ -33,7 +33,7 @@ interface Props {
 const { entry, entries } = Astro.props;
 const path = getDocsPath(entry.id);
 const { Content, headings } = await render(entry);
-const { title, summary } = entry.data;
+const { title, summary, status } = entry.data;
 const sidebar = getSidebar(entries, entry.id);
 const pageNavigation = getPageNavigation(sidebar);
 ---
@@ -44,7 +44,7 @@ const pageNavigation = getPageNavigation(sidebar);
 	sidebar={sidebar}
 	canonical={path}
 	image={getOgImagePath(path)}
-	schema={getDocsEntrySchema(entry)}
+	metadata={{ kind: isDocsArticle(entry) ? "article" : "page", breadcrumbs: [{ name: title, path }] }}
 >
 	<Article data-slot="article" headings={headings} labelledby="article-title" title={title}>
 		<ArticleHeader
@@ -52,7 +52,7 @@ const pageNavigation = getPageNavigation(sidebar);
 			data-slot="header"
 			title={title}
 			summary={summary}
-			draft={entry.data.status === "draft"}
+			draft={status === "draft"}
 		/>
 		<Content />
 		{(pageNavigation.previous || pageNavigation.next) && (

@@ -17,6 +17,8 @@ describe("site config", () => {
 
 		expect(site.getSiteUrl()).toBe("https://statefulcss.com");
 		expect(site.isProductionSite).toBe(true);
+		expect(site.getPageRobots()).toMatch(/^index, follow/);
+		expect(site.getPageRobots("noindex, follow")).toBe("noindex, follow");
 	});
 
 	it("treats the preview origin as non-production", async () => {
@@ -24,6 +26,8 @@ describe("site config", () => {
 
 		expect(site.getSiteUrl()).toBe("https://preview.statefulcss.com");
 		expect(site.isProductionSite).toBe(false);
+		expect(site.getPageRobots()).toBe("noindex, nofollow, noarchive");
+		expect(site.getPageRobots("index, follow")).toBe("noindex, nofollow, noarchive");
 	});
 
 	it("only exposes the analytics token in production", async () => {

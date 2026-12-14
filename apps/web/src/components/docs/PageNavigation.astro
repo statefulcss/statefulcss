@@ -10,43 +10,107 @@ interface Props {
 const { previous, next, "data-slot": dataSlot } = Astro.props;
 ---
 
-<nav data-component="docs-page-navigation" data-slot={dataSlot} aria-label="Previous and next pages">
+<nav data-component="docs-page-nav" data-slot={dataSlot} aria-label="Previous and next pages">
 	{previous?.href && (
-		<a href={previous.href} rel="prev" data-part="link">
-			{previous.title}
+		<a href={previous.href} rel="prev" data-slot="prev" data-component="docs-page-nav-link">
+			<span data-part="label">
+				<svg fill="currentColor" viewBox="0 0 6.5 11" data-part="label-arrow" aria-hidden="true">
+					<path d="M6.207 10.707a1 1 0 0 1-1.414 0l-4.5-4.5a1 1 0 0 1 0-1.414l4.5-4.5a1 1 0 1 1 1.414 1.414L2.414 5.5l3.793 3.793a1 1 0 0 1 0 1.414" />
+				</svg>
+				<span>Previous</span>
+			</span>
+			<span data-part="title">{previous.title}</span>
 		</a>
 	)}
 	{next?.href && (
-		<a href={next.href} rel="next" data-part="link">
-			{next.title}
+		<a href={next.href} rel="next" data-slot="next" data-component="docs-page-nav-link">
+			<span data-part="label">
+				<span>Next</span>
+				<svg fill="currentColor" viewBox="0 0 6.5 11" data-part="label-arrow" aria-hidden="true">
+					<path d="M.293.293a1 1 0 0 1 1.414 0l4.5 4.5a1 1 0 0 1 0 1.414l-4.5 4.5A1 1 0 1 1 .293 9.293L4.086 5.5.293 1.707a1 1 0 0 1 0-1.414" />
+				</svg>
+			</span>
+			<span data-part="title">{next.title}</span>
 		</a>
 	)}
 </nav>
 
 <style>
 	@layer components {
-		[data-component="docs-page-navigation"] {
-			display: flex;
+		[data-component="docs-page-nav"] {
+			display: grid;
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			grid-template-areas: "prev next";
 			gap: var(--t-space-1-5);
-			align-items: start;
+
+			& > :global([data-slot="prev"]) {
+				grid-area: prev;
+			}
+
+			& > :global([data-slot="next"]) {
+				grid-area: next;
+			}
 		}
 
-		@scope ([data-component="docs-page-navigation"]) to (:global([data-component])) {
-			[data-part="link"] {
-				--s-justify-content: flex-start;
+		[data-component="docs-page-nav-link"] {
+			--_label-arrow-translate: ;
+			--p-label-arrow-translate: var(--_label-arrow-translate);
+			--p-title-text-align: start;
+			--s-align-items: start;
+			--s-background-color: color-mix(in oklab, currentcolor, transparent 97%);
+			--s-color: color-mix(in oklab, currentcolor, transparent 20%);
 
-				inline-size: 100%;
+			display: flex;
+			flex-direction: column;
+			gap: var(--t-space-2);
+			align-items: var(--s-align-items);
+
+			padding-block: var(--t-space-4);
+			padding-inline: var(--t-space-4);
+			text-decoration: none;
+			font-size: var(--t-font-size-xsmall);
+			border-radius: var(--t-radius-medium);
+			color: var(--s-color);
+			background-color: var(--s-background-color);
+			transition: var(--t-transition-default);
+			transition-property: background-color, color;
+
+			&[rel="prev"] {
+				--_label-arrow-translate: 30% 0;
+			}
+
+			&[rel="next"] {
+				--s-align-items: end;
+				--p-title-text-align: end;
+				--_label-arrow-translate: -30% 0;
+			}
+
+			&:is(:hover, :focus-visible) {
+				--s-color: currentcolor;
+				--s-background-color: color-mix(in oklab, currentcolor, transparent 96%);
+				--p-label-arrow-translate: 0;
+			}
+		}
+
+		@scope ([data-component="docs-page-nav-link"]) to (:global([data-component])) {
+			[data-part="label"] {
 				display: flex;
+				gap: var(--t-space-2);
 				align-items: center;
-				justify-content: var(--s-justify-content);
-				padding-block: var(--t-space-3);
-				text-decoration: none;
-				font-size: var(--t-font-size-xsmall);
-				font-weight: var(--t-font-weight-550);
+			}
 
-				&[rel="next"] {
-					--s-justify-content: flex-end;
-				}
+			[data-part="label-arrow"] {
+				overflow: visible;
+				block-size: 1ex;
+				translate: var(--p-label-arrow-translate);
+				transition: var(--t-transition-default);
+				transition-property: transform;
+			}
+
+			[data-part="title"] {
+				font-weight: var(--t-font-weight-550);
+				text-align: var(--p-title-text-align);
+				overflow-wrap: anywhere;
 			}
 		}
 	}

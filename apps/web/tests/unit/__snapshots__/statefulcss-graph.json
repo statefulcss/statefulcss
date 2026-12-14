@@ -618,7 +618,7 @@
 		},
 		{
 			"path": "src/components/content/Article.astro",
-			"hash": "c6d065bca7af716be6b4c60b4298b5261a8cfd72b2b87b6ff72f918a6fba2913",
+			"hash": "d9f611ea09ff3e53885e5b6ddec96c759be6d5228121101d186e9efdbab26480",
 			"components": [
 				{
 					"name": "article",
@@ -1091,30 +1091,91 @@
 		},
 		{
 			"path": "src/components/docs/PageNavigation.astro",
-			"hash": "96799b48865241221955e1d314aed761540fc62e2d69defd253938f93e80f1cb",
+			"hash": "45d19e49af0962ba45613144d1ef68da64569d97c6e6b36026bd9ef5e25716c2",
 			"components": [
 				{
-					"name": "docs-page-navigation",
+					"name": "docs-page-nav",
 					"nameFrom": "attribute",
 					"identity": {
 						"kind": "attribute",
-						"value": "docs-page-navigation"
+						"value": "docs-page-nav"
 					},
 					"isolation": "scoped",
 					"rootBlocks": [
 						{
 							"identity": {
 								"kind": "attribute",
-								"value": "docs-page-navigation"
+								"value": "docs-page-nav"
 							},
 							"isolation": "scoped",
 							"tagged": false,
 							"at": {
 								"file": "src/components/docs/PageNavigation.astro",
-								"line": 28,
+								"line": 40,
 								"column": 3,
-								"endLine": 28,
-								"endColumn": 42
+								"endLine": 40,
+								"endColumn": 35
+							}
+						}
+					],
+					"scopes": [],
+					"componentVariables": [],
+					"componentVariableWrites": [],
+					"queryVariables": [],
+					"styleQueries": [],
+					"incomplete": [],
+					"attributes": [],
+					"pseudoStates": [],
+					"parts": [],
+					"slots": [
+						{
+							"name": "prev",
+							"at": [
+								{
+									"file": "src/components/docs/PageNavigation.astro",
+									"line": 46,
+									"column": 8,
+									"endLine": 46,
+									"endColumn": 35
+								}
+							]
+						},
+						{
+							"name": "next",
+							"at": [
+								{
+									"file": "src/components/docs/PageNavigation.astro",
+									"line": 50,
+									"column": 8,
+									"endLine": 50,
+									"endColumn": 35
+								}
+							]
+						}
+					]
+				},
+				{
+					"name": "docs-page-nav-link",
+					"nameFrom": "attribute",
+					"identity": {
+						"kind": "attribute",
+						"value": "docs-page-nav-link"
+					},
+					"isolation": "scoped",
+					"rootBlocks": [
+						{
+							"identity": {
+								"kind": "attribute",
+								"value": "docs-page-nav-link"
+							},
+							"isolation": "scoped",
+							"tagged": false,
+							"at": {
+								"file": "src/components/docs/PageNavigation.astro",
+								"line": 55,
+								"column": 3,
+								"endLine": 55,
+								"endColumn": 40
 							}
 						}
 					],
@@ -1123,10 +1184,10 @@
 							"rootKind": "attribute",
 							"at": {
 								"file": "src/components/docs/PageNavigation.astro",
-								"line": 34,
+								"line": 95,
 								"column": 10,
-								"endLine": 34,
-								"endColumn": 82
+								"endLine": 95,
+								"endColumn": 80
 							}
 						}
 					],
@@ -1138,39 +1199,105 @@
 					"attributes": [
 						{
 							"on": {
-								"kind": "part",
-								"name": "link"
+								"kind": "root"
 							},
 							"name": "rel",
 							"kind": "variant",
 							"presence": false,
 							"values": [
+								"prev",
 								"next"
 							],
 							"open": false,
 							"at": [
 								{
 									"file": "src/components/docs/PageNavigation.astro",
-									"line": 47,
-									"column": 6,
-									"endLine": 47,
-									"endColumn": 18
+									"line": 78,
+									"column": 5,
+									"endLine": 78,
+									"endColumn": 17
+								},
+								{
+									"file": "src/components/docs/PageNavigation.astro",
+									"line": 82,
+									"column": 5,
+									"endLine": 82,
+									"endColumn": 17
 								}
 							]
 						}
 					],
-					"pseudoStates": [],
+					"pseudoStates": [
+						{
+							"on": {
+								"kind": "root"
+							},
+							"text": ":hover",
+							"group": "interaction",
+							"at": [
+								{
+									"file": "src/components/docs/PageNavigation.astro",
+									"line": 88,
+									"column": 9,
+									"endLine": 88,
+									"endColumn": 15
+								}
+							]
+						},
+						{
+							"on": {
+								"kind": "root"
+							},
+							"text": ":focus-visible",
+							"group": "interaction",
+							"at": [
+								{
+									"file": "src/components/docs/PageNavigation.astro",
+									"line": 88,
+									"column": 17,
+									"endLine": 88,
+									"endColumn": 31
+								}
+							]
+						}
+					],
 					"parts": [
 						{
-							"name": "link",
+							"name": "label",
 							"styled": true,
 							"at": [
 								{
 									"file": "src/components/docs/PageNavigation.astro",
-									"line": 35,
+									"line": 96,
 									"column": 4,
-									"endLine": 35,
-									"endColumn": 22
+									"endLine": 96,
+									"endColumn": 23
+								}
+							]
+						},
+						{
+							"name": "label-arrow",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/components/docs/PageNavigation.astro",
+									"line": 102,
+									"column": 4,
+									"endLine": 102,
+									"endColumn": 29
+								}
+							]
+						},
+						{
+							"name": "title",
+							"styled": true,
+							"at": [
+								{
+									"file": "src/components/docs/PageNavigation.astro",
+									"line": 110,
+									"column": 4,
+									"endLine": 110,
+									"endColumn": 23
 								}
 							]
 						}
@@ -5194,7 +5321,7 @@
 			}
 		},
 		{
-			"name": "docs-page-navigation",
+			"name": "docs-page-nav",
 			"definitions": [
 				{
 					"file": "src/components/docs/PageNavigation.astro",
@@ -5202,27 +5329,97 @@
 				}
 			],
 			"whole": {
-				"name": "docs-page-navigation",
+				"name": "docs-page-nav",
 				"nameFrom": "attribute",
 				"identity": {
 					"kind": "attribute",
-					"value": "docs-page-navigation"
+					"value": "docs-page-nav"
 				},
 				"isolation": "scoped",
 				"rootBlocks": [
 					{
 						"identity": {
 							"kind": "attribute",
-							"value": "docs-page-navigation"
+							"value": "docs-page-nav"
 						},
 						"isolation": "scoped",
 						"tagged": false,
 						"at": {
 							"file": "src/components/docs/PageNavigation.astro",
-							"line": 28,
+							"line": 40,
 							"column": 3,
-							"endLine": 28,
-							"endColumn": 42
+							"endLine": 40,
+							"endColumn": 35
+						}
+					}
+				],
+				"scopes": [],
+				"componentVariables": [],
+				"componentVariableWrites": [],
+				"queryVariables": [],
+				"styleQueries": [],
+				"incomplete": [],
+				"attributes": [],
+				"pseudoStates": [],
+				"parts": [],
+				"slots": [
+					{
+						"name": "prev",
+						"at": [
+							{
+								"file": "src/components/docs/PageNavigation.astro",
+								"line": 46,
+								"column": 8,
+								"endLine": 46,
+								"endColumn": 35
+							}
+						]
+					},
+					{
+						"name": "next",
+						"at": [
+							{
+								"file": "src/components/docs/PageNavigation.astro",
+								"line": 50,
+								"column": 8,
+								"endLine": 50,
+								"endColumn": 35
+							}
+						]
+					}
+				]
+			}
+		},
+		{
+			"name": "docs-page-nav-link",
+			"definitions": [
+				{
+					"file": "src/components/docs/PageNavigation.astro",
+					"index": 1
+				}
+			],
+			"whole": {
+				"name": "docs-page-nav-link",
+				"nameFrom": "attribute",
+				"identity": {
+					"kind": "attribute",
+					"value": "docs-page-nav-link"
+				},
+				"isolation": "scoped",
+				"rootBlocks": [
+					{
+						"identity": {
+							"kind": "attribute",
+							"value": "docs-page-nav-link"
+						},
+						"isolation": "scoped",
+						"tagged": false,
+						"at": {
+							"file": "src/components/docs/PageNavigation.astro",
+							"line": 55,
+							"column": 3,
+							"endLine": 55,
+							"endColumn": 40
 						}
 					}
 				],
@@ -5231,10 +5428,10 @@
 						"rootKind": "attribute",
 						"at": {
 							"file": "src/components/docs/PageNavigation.astro",
-							"line": 34,
+							"line": 95,
 							"column": 10,
-							"endLine": 34,
-							"endColumn": 82
+							"endLine": 95,
+							"endColumn": 80
 						}
 					}
 				],
@@ -5246,39 +5443,105 @@
 				"attributes": [
 					{
 						"on": {
-							"kind": "part",
-							"name": "link"
+							"kind": "root"
 						},
 						"name": "rel",
 						"kind": "variant",
 						"presence": false,
 						"values": [
+							"prev",
 							"next"
 						],
 						"open": false,
 						"at": [
 							{
 								"file": "src/components/docs/PageNavigation.astro",
-								"line": 47,
-								"column": 6,
-								"endLine": 47,
-								"endColumn": 18
+								"line": 78,
+								"column": 5,
+								"endLine": 78,
+								"endColumn": 17
+							},
+							{
+								"file": "src/components/docs/PageNavigation.astro",
+								"line": 82,
+								"column": 5,
+								"endLine": 82,
+								"endColumn": 17
 							}
 						]
 					}
 				],
-				"pseudoStates": [],
+				"pseudoStates": [
+					{
+						"on": {
+							"kind": "root"
+						},
+						"text": ":hover",
+						"group": "interaction",
+						"at": [
+							{
+								"file": "src/components/docs/PageNavigation.astro",
+								"line": 88,
+								"column": 9,
+								"endLine": 88,
+								"endColumn": 15
+							}
+						]
+					},
+					{
+						"on": {
+							"kind": "root"
+						},
+						"text": ":focus-visible",
+						"group": "interaction",
+						"at": [
+							{
+								"file": "src/components/docs/PageNavigation.astro",
+								"line": 88,
+								"column": 17,
+								"endLine": 88,
+								"endColumn": 31
+							}
+						]
+					}
+				],
 				"parts": [
 					{
-						"name": "link",
+						"name": "label",
 						"styled": true,
 						"at": [
 							{
 								"file": "src/components/docs/PageNavigation.astro",
-								"line": 35,
+								"line": 96,
 								"column": 4,
-								"endLine": 35,
-								"endColumn": 22
+								"endLine": 96,
+								"endColumn": 23
+							}
+						]
+					},
+					{
+						"name": "label-arrow",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/components/docs/PageNavigation.astro",
+								"line": 102,
+								"column": 4,
+								"endLine": 102,
+								"endColumn": 29
+							}
+						]
+					},
+					{
+						"name": "title",
+						"styled": true,
+						"at": [
+							{
+								"file": "src/components/docs/PageNavigation.astro",
+								"line": 110,
+								"column": 4,
+								"endLine": 110,
+								"endColumn": 23
 							}
 						]
 					}

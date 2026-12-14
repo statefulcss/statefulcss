@@ -1,7 +1,7 @@
 import { getCollection } from "astro:content";
 import { siteConfig, toCanonicalUrl } from "@config/site";
 import { getRulePath } from "@loaders/lint-rules";
-import { getDocs, getDocsPath, lintRulesIndex } from "./content";
+import { getDocs, getDocsPath, isDocsArticle, lintRulesIndex } from "./content";
 
 interface Page {
 	path: string;
@@ -22,9 +22,7 @@ export function getMarkdownPages() {
 }
 
 async function collectPages() {
-	const docs = (await getDocs()).filter(
-		({ data, body }) => data.status === "published" && !data.placeholder && body?.trim(),
-	);
+	const docs = (await getDocs()).filter(isDocsArticle);
 	const rules = (await getCollection("lintRules")).sort((a, b) => a.data.order - b.data.order);
 	const pages: Page[] = [
 		{

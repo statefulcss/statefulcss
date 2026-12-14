@@ -39,6 +39,12 @@ export function isBuilt(entry: DocsEntry): boolean {
 	return entry.data.status === "published" || showDrafts;
 }
 
+/** Published placeholders are indexable HTML pages, but only finished guides have
+ * a Markdown export and TechArticle metadata. */
+export function isDocsArticle({ data, body }: DocsEntry): boolean {
+	return data.status === "published" && !data.placeholder && Boolean(body?.trim());
+}
+
 /** Every docs page, drafts included. */
 export async function getDocs(): Promise<DocsEntry[]> {
 	return getCollection("docs");

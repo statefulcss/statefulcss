@@ -153,7 +153,7 @@
 		},
 		{
 			"path": "src/components/app/Head.astro",
-			"hash": "6b8d1b8debd7e5333dda72f50a62535e6453df902783c030ec7ec0be1c391745",
+			"hash": "54cea9920024ce7db625f4596e51069164cd58020ee762812be89122cfccb66f",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -2012,7 +2012,7 @@
 		},
 		{
 			"path": "src/pages/changelog/index.astro",
-			"hash": "74aecbd50ca6f77a92500a104d2f2f38c1865ec6123b771cb27eff12c5def8d4",
+			"hash": "a58cd015f560f1a510f9a86527f6b053d5d86c356d5eb19b8d1d1ae7d9cab1a9",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -2021,7 +2021,7 @@
 		},
 		{
 			"path": "src/pages/docs/[...slug].astro",
-			"hash": "81cce20a8e3314d32059c7c57a75d2c170cf4a978fc82cda5b4eb65eac211264",
+			"hash": "9b7252d1573c268597a69c39f8ac450041fdb855a13ff631134c54daff2c6d97",
 			"components": [],
 			"containers": [],
 			"tokens": [],

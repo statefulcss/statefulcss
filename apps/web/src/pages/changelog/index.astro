@@ -20,6 +20,7 @@ const entries = await Promise.all(
 >
 	<main id="main-content">
 		<h1>{title}</h1>
+		{entries.length === 0 && <p>No changes have been recorded yet.</p>}
 		{entries.map(({ entry, Content }) => (
 			<article class="changelog-entry" id={entry.id}>
 				<header>

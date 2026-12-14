@@ -5,7 +5,9 @@ import { ClientRouter } from "astro:transitions";
 
 import {
 	formatPageTitle,
-	isProductionSite,
+	getPageRobots,
+	legalPaths,
+	legalRobots,
 	siteConfig,
 	toAbsoluteUrl,
 	toCanonicalUrl,
@@ -31,7 +33,7 @@ const {
 	title,
 	description = siteConfig.description,
 	canonical = Astro.url.pathname,
-	robots = siteConfig.robots,
+	robots,
 	metadata = {},
 	// A page without its own image shares the home page's.
 	image = getOgImagePath("/", { index: true }),
@@ -41,7 +43,6 @@ const {
 } = Astro.props;
 
 const pageTitle = formatPageTitle(title);
-const robotsContent = isProductionSite ? robots : "noindex, nofollow, noarchive";
 const isArticle = metadata.kind === "article";
 const canonicalUrl = toCanonicalUrl(canonical);
 const markdown = (await getMarkdownPages()).get(canonicalUrl);
@@ -84,7 +85,7 @@ function getImageType(pathname: string): string | undefined {
 <meta name="application-name" content={siteConfig.name} />
 <meta name="author" content={siteConfig.author.name} />
 <meta name="referrer" content="strict-origin-when-cross-origin" />
-<meta name="robots" content={robotsContent} />
+<meta name="robots" content={getPageRobots(legalPaths.includes(Astro.url.pathname) ? legalRobots : robots)} />
 <meta name="theme-color" content={siteConfig.themeColor.light} media="(prefers-color-scheme: light)" />
 <meta name="theme-color" content={siteConfig.themeColor.dark} media="(prefers-color-scheme: dark)" />
 <link rel="canonical" href={canonicalUrl} />

@@ -28,6 +28,10 @@ export const siteConfig = {
 	sitemapPath: "/sitemap-index.xml",
 } as const;
 
+/** These pages disclose contact details and must remain accessible from the footer. */
+export const legalPaths = ["/legal-notice/", "/privacy-policy/"];
+export const legalRobots = "noindex, noarchive, nosnippet";
+
 const fileExtensionPattern = /\.[a-z0-9]+$/i;
 
 export function getSiteUrl(): string {
@@ -36,6 +40,10 @@ export function getSiteUrl(): string {
 
 /** False for preview and other non-production deployments, which should stay out of search results. */
 export const isProductionSite = getSiteUrl() === new URL(siteConfig.url).origin;
+
+export function getPageRobots(robots: string = siteConfig.robots): string {
+	return isProductionSite ? robots : "noindex, nofollow, noarchive";
+}
 
 /** Only set in the production deploy (GitHub `web-production` environment), so previews, local builds, and forks don't report. */
 export const webAnalyticsToken = isProductionSite ? process.env.PUBLIC_CF_WEB_ANALYTICS_TOKEN : undefined;

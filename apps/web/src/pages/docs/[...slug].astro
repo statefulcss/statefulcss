@@ -6,7 +6,15 @@ import ArticleHeader from "@components/content/ArticleHeader.astro";
 import PageNavigation from "@components/docs/PageNavigation.astro";
 import DocsLayout from "@layouts/DocsLayout.astro";
 import { getOgImagePath } from "@og/cards";
-import { getDocs, getDocsPath, getPageNavigation, getSidebar, isBuilt, type DocsEntry } from "@utils/content";
+import {
+	getDocs,
+	getDocsPath,
+	getPageNavigation,
+	getSidebar,
+	isBuilt,
+	isDocsArticle,
+	type DocsEntry,
+} from "@utils/content";
 
 export async function getStaticPaths() {
 	const entries = await getDocs();
@@ -25,8 +33,7 @@ interface Props {
 const { entry, entries } = Astro.props;
 const path = getDocsPath(entry.id);
 const { Content, headings } = await render(entry);
-const { title, summary, placeholder, status } = entry.data;
-const article = status === "published" && !placeholder && Boolean(entry.body?.trim());
+const { title, summary, status } = entry.data;
 const sidebar = getSidebar(entries, entry.id);
 const pageNavigation = getPageNavigation(sidebar);
 ---
@@ -37,7 +44,7 @@ const pageNavigation = getPageNavigation(sidebar);
 	sidebar={sidebar}
 	canonical={path}
 	image={getOgImagePath(path)}
-	metadata={{ kind: article ? "article" : "page", breadcrumbs: [{ name: title, path }] }}
+	metadata={{ kind: isDocsArticle(entry) ? "article" : "page", breadcrumbs: [{ name: title, path }] }}
 >
 	<Article data-slot="article" headings={headings} labelledby="article-title" title={title}>
 		<ArticleHeader

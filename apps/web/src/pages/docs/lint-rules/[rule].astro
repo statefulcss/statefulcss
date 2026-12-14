@@ -7,7 +7,7 @@ import PageNavigation from "@components/docs/PageNavigation.astro";
 import DocsLayout from "@layouts/DocsLayout.astro";
 import { getRulePath } from "@loaders/lint-rules";
 import { getOgImagePath } from "@og/cards";
-import { getDocs, getLintRuleSchema, getSidebar } from "@utils/content";
+import { getDocs, getSidebar, lintRulesIndex } from "@utils/content";
 
 export async function getStaticPaths() {
 	const rules = (await getCollection("lintRules")).sort((a, b) => a.data.order - b.data.order);
@@ -37,7 +37,13 @@ const toLink = (entry?: CollectionEntry<"lintRules">) =>
 	sidebar={getSidebar(await getDocs(), "lint-rules")}
 	canonical={path}
 	image={getOgImagePath(path)}
-	schema={getLintRuleSchema(rule)}
+	metadata={{
+		kind: "article",
+		breadcrumbs: [
+			{ name: lintRulesIndex.title, path: lintRulesIndex.path },
+			{ name: rule.data.title, path },
+		],
+	}}
 >
 	<Article data-slot="article" headings={headings} labelledby="article-title" title={rule.data.title}>
 		<ArticleHeader slot="header" data-slot="header" title={rule.data.title} summary={rule.data.summary}>

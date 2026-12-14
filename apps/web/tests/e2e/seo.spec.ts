@@ -74,15 +74,13 @@ test("homepage uses the tagline as its title and a separate description for sear
 	]) {
 		await expect(page.locator(selector)).toHaveAttribute("content", description);
 	}
-	const schemas = await page
-		.locator('script[type="application/ld+json"]')
-		.evaluateAll((scripts) => scripts.map((script) => JSON.parse(script.textContent ?? "")));
+	const schemas = JSON.parse(await page.locator('script[type="application/ld+json"]').innerText())["@graph"];
 	expect(schemas).toEqual(
 		expect.arrayContaining([
 			expect.objectContaining({ "@type": "WebSite", name: "Stateful CSS", description }),
 			expect.objectContaining({ "@type": "WebPage", name: title, description }),
 			expect.objectContaining({
-				"@type": "Organization",
+				"@type": "Project",
 				sameAs: expect.arrayContaining(["https://x.com/statefulcss"]),
 			}),
 		]),

@@ -1,15 +1,7 @@
 import { getCollection, type CollectionEntry } from "astro:content";
 
 import { sidebar } from "@config/sidebar";
-import { getRulePath } from "@loaders/lint-rules";
-import {
-	formatPageTitle,
-	getSiteUrl,
-	isProductionSite,
-	siteConfig,
-	toCanonicalUrl,
-	type JsonLdSchema,
-} from "@config/site";
+import { isProductionSite } from "@config/site";
 
 export const lintRulesIndex = {
 	path: "/docs/lint-rules/",
@@ -91,77 +83,4 @@ export function getPageNavigation(sections: SidebarSection[]): {
 
 export async function getChangelog(): Promise<ChangelogEntry[]> {
 	return (await getCollection("changelog")).sort((a, b) => b.data.date.getTime() - a.data.date.getTime());
-}
-
-export function getCollectionPageSchema(path: string, title: string, description: string): JsonLdSchema {
-	const canonicalUrl = toCanonicalUrl(path);
-
-	return {
-		"@context": "https://schema.org",
-		"@type": "CollectionPage",
-		"@id": `${canonicalUrl}#collection`,
-		url: canonicalUrl,
-		name: formatPageTitle(title),
-		description,
-		inLanguage: siteConfig.language,
-		isPartOf: {
-			"@id": `${getSiteUrl()}/#website`,
-		},
-	};
-}
-
-export function getDocsEntrySchema(entry: DocsEntry): JsonLdSchema[] {
-	const path = getDocsPath(entry.id);
-	return getArticleSchema(path, entry.data.title, entry.data.summary, [{ name: entry.data.title, path }]);
-}
-
-export function getLintRuleSchema(rule: LintRuleEntry): JsonLdSchema[] {
-	const path = getRulePath(rule.id);
-	return getArticleSchema(path, rule.data.title, rule.data.summary, [
-		{ name: "Lint Rules", path: "/docs/lint-rules/" },
-		{ name: rule.data.title, path },
-	]);
-}
-
-/** A docs article and its breadcrumbs, which start at Docs. */
-function getArticleSchema(
-	path: string,
-	title: string,
-	description: string,
-	crumbs: { name: string; path: string }[],
-): JsonLdSchema[] {
-	const canonicalUrl = toCanonicalUrl(path);
-	const siteUrl = getSiteUrl();
-
-	return [
-		{
-			"@context": "https://schema.org",
-			"@type": "TechArticle",
-			"@id": `${canonicalUrl}#techarticle`,
-			mainEntityOfPage: {
-				"@id": `${canonicalUrl}#webpage`,
-			},
-			headline: title,
-			description,
-			url: canonicalUrl,
-			inLanguage: siteConfig.language,
-			author: {
-				"@id": `${siteUrl}/#organization`,
-			},
-			publisher: {
-				"@id": `${siteUrl}/#organization`,
-			},
-		},
-		{
-			"@context": "https://schema.org",
-			"@type": "BreadcrumbList",
-			"@id": `${canonicalUrl}#breadcrumb`,
-			itemListElement: [{ name: "Docs", path: "/docs/" }, ...crumbs].map((crumb, index) => ({
-				"@type": "ListItem",
-				position: index + 1,
-				name: crumb.name,
-				item: toCanonicalUrl(crumb.path),
-			})),
-		},
-	];
 }

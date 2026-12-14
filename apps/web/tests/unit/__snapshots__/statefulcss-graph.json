@@ -153,7 +153,7 @@
 		},
 		{
 			"path": "src/components/app/Head.astro",
-			"hash": "dea3f0b98c78943dd353970b9b4ba6492d08a00de4f78204702b8359452799e9",
+			"hash": "6b8d1b8debd7e5333dda72f50a62535e6453df902783c030ec7ec0be1c391745",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -1712,7 +1712,7 @@
 		},
 		{
 			"path": "src/layouts/DocsLayout.astro",
-			"hash": "d4061e4860a46983d6493092ba8be984032d617aa4faa42365849a0684460776",
+			"hash": "decd23f8658bf5ef9d66601de8f55511dd23362ac8afbcf6f72e9969c903ae0d",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -1721,7 +1721,7 @@
 		},
 		{
 			"path": "src/layouts/Layout.astro",
-			"hash": "976fb36b17fe4d5d729632840aa2790d06d40cf3a338e0710769f2a174c70fc8",
+			"hash": "49e508b8171d8b3007dfef4aec70d250c3e2d4e068f145ede3a0e7e2626e4220",
 			"components": [
 				{
 					"name": "app-container",
@@ -1741,9 +1741,9 @@
 							"tagged": false,
 							"at": {
 								"file": "src/layouts/Layout.astro",
-								"line": 72,
+								"line": 28,
 								"column": 3,
-								"endLine": 72,
+								"endLine": 28,
 								"endColumn": 35
 							}
 						}
@@ -1763,9 +1763,9 @@
 							"at": [
 								{
 									"file": "src/layouts/Layout.astro",
-									"line": 83,
+									"line": 39,
 									"column": 8,
-									"endLine": 83,
+									"endLine": 39,
 									"endColumn": 39
 								}
 							]
@@ -2012,7 +2012,7 @@
 		},
 		{
 			"path": "src/pages/changelog/index.astro",
-			"hash": "66951b221e13d43896b864626326d26adb2232647d7cd2cd2b6219c27d6151dc",
+			"hash": "74aecbd50ca6f77a92500a104d2f2f38c1865ec6123b771cb27eff12c5def8d4",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -2021,7 +2021,7 @@
 		},
 		{
 			"path": "src/pages/docs/[...slug].astro",
-			"hash": "a931fbf0665e0d278bebfbccfca9a47c0a0192c559cc46a1e0714de5636568e5",
+			"hash": "81cce20a8e3314d32059c7c57a75d2c170cf4a978fc82cda5b4eb65eac211264",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -2030,7 +2030,7 @@
 		},
 		{
 			"path": "src/pages/docs/lint-rules/[rule].astro",
-			"hash": "66f0547bb850ac06607f7270a3bece14cee20edd8d9388cd94024eae36a5e3eb",
+			"hash": "b8371ed1916d17a13c246633ff91c69cd4d4dcdb6da601fddff4445356414664",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -2039,7 +2039,7 @@
 		},
 		{
 			"path": "src/pages/docs/lint-rules/index.astro",
-			"hash": "d3ae9b6e932c6e0e28a8b25edb1c29b068d0150d24ba563ff80428257ccbdfdf",
+			"hash": "85ab39ac6d2e9d2beddb5b22264d33a75aa6f3b775e60209be45e87ff66d9f12",
 			"components": [],
 			"containers": [],
 			"tokens": [],
@@ -4283,9 +4283,9 @@
 						"tagged": false,
 						"at": {
 							"file": "src/layouts/Layout.astro",
-							"line": 72,
+							"line": 28,
 							"column": 3,
-							"endLine": 72,
+							"endLine": 28,
 							"endColumn": 35
 						}
 					}
@@ -4305,9 +4305,9 @@
 						"at": [
 							{
 								"file": "src/layouts/Layout.astro",
-								"line": 83,
+								"line": 39,
 								"column": 8,
-								"endLine": 83,
+								"endLine": 39,
 								"endColumn": 39
 							}
 						]

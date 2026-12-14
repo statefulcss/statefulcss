@@ -1,7 +1,7 @@
 ---
 import PageColumns from "@components/app/PageColumns.astro";
 import Sidebar from "@components/docs/Sidebar.astro";
-import type { JsonLdSchema } from "@config/site";
+import type { PageMetadata } from "@utils/schema";
 import Layout from "@layouts/Layout.astro";
 import { type SidebarSection } from "@utils/content";
 
@@ -11,20 +11,13 @@ interface Props {
 	image: string;
 	sidebar: SidebarSection[];
 	canonical: string;
-	schema: JsonLdSchema[];
+	metadata: PageMetadata;
 }
 
-const { title, summary, sidebar, canonical, image, schema } = Astro.props;
+const { title, summary, sidebar, canonical, image, metadata } = Astro.props;
 ---
 
-<Layout
-	title={title}
-	description={summary}
-	canonical={canonical}
-	type="article"
-	image={image}
-	schema={schema}
->
+<Layout title={title} description={summary} canonical={canonical} image={image} metadata={metadata}>
 	<PageColumns>
 		<Sidebar slot="sidebar" data-slot="sidebar" canonical={canonical} sidebar={sidebar} />
 		<slot />

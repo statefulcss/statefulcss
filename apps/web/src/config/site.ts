@@ -1,5 +1,3 @@
-export type JsonLdSchema = Record<string, unknown>;
-
 export const siteConfig = {
 	name: "Stateful CSS",
 	titleTemplate: "%s - Stateful CSS",
@@ -13,8 +11,14 @@ export const siteConfig = {
 	language: "en",
 	twitter: { site: "@statefulcss", creator: "@omerbalyali" },
 	author: {
-		name: "Stateful CSS",
-		url: "https://statefulcss.com",
+		name: "Ömer Balyalı",
+		url: "https://omerbalyali.com/",
+		github: "https://github.com/omerbalyali",
+	},
+	studio: { name: "Human Interface Studio", url: "https://humaninterface.studio/" },
+	github: {
+		organization: "https://github.com/statefulcss",
+		repository: "https://github.com/statefulcss/statefulcss",
 	},
 	// The base theme's page background in each scheme. The head ships these for the first paint;
 	// a script then reads the live theme's color.

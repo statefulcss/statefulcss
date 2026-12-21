@@ -24,7 +24,7 @@
 		"@changesets/cli": "^3.1.0",
 		"@commitlint/cli": "^21.3.0",
 		"@commitlint/config-conventional": "^21.3.0",
-		"lefthook": "^2.3.2",
+		"lefthook": "^2.3.3",
 		"prettier": "^3.10.2",
 		"prettier-plugin-astro": "1.1.2",
 		"turbo": "^2.11.14",
